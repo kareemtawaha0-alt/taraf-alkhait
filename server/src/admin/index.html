@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>لوحة إدارة طرف الخيط</title>
+  <style>
+    body{margin:0;background:#081735;color:white;font-family:Arial,Tahoma,sans-serif}
+    main{max-width:1150px;margin:auto;padding:20px}
+    h1,h2{margin:0 0 12px;font-weight:900}
+    p{color:rgba(255,255,255,.7);font-weight:700}
+    .top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:16px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .card{background:#102A63;border:1px solid rgba(255,255,255,.15);border-radius:22px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+    .wide{grid-column:1/-1}
+    label{display:block;margin:10px 0 5px;font-weight:900;font-size:13px}
+    input,select,textarea{width:100%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:white;border-radius:13px;padding:11px;font-weight:700;box-sizing:border-box}
+    select option{color:#111}
+    textarea{min-height:70px}
+    button{border:0;background:#FF8A1F;color:#081735;border-radius:14px;min-height:42px;padding:0 14px;font-weight:900;cursor:pointer}
+    button.ghost{background:rgba(255,255,255,.12);color:white;border:1px solid rgba(255,255,255,.18)}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+    .hidden{display:none!important}
+    .notice{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px;white-space:pre-wrap;color:rgba(255,255,255,.82);font-weight:700;line-height:1.7}
+    .help{background:rgba(167,216,255,.12);border-color:rgba(167,216,255,.25)}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .stat{background:rgba(255,255,255,.08);border-radius:16px;padding:12px;text-align:center}
+    .num{font-size:24px;color:#FF8A1F;font-weight:900}
+    .lbl{font-size:12px;color:rgba(255,255,255,.68);font-weight:900}
+    .list{display:grid;gap:8px;max-height:330px;overflow:auto}
+    .item{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:15px;padding:10px}
+    .item small{display:block;color:rgba(255,255,255,.7);margin-top:5px;line-height:1.5;font-weight:700}
+
+    .categoryManagerList{display:grid;gap:9px;max-height:430px;overflow:auto;margin-top:12px}
+    .categoryManagerItem{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:12px}
+    .categoryManagerTitle{font-weight:900;font-size:15px}
+    .categoryManagerMeta{color:rgba(255,255,255,.68);font-size:12px;font-weight:800;margin-top:4px}
+    .statusBadge{display:inline-flex;align-items:center;justify-content:center;min-height:28px;border-radius:999px;padding:0 10px;font-size:12px;font-weight:900;margin-inline-start:6px}
+    .statusOpen{background:rgba(34,197,94,.18);color:#86EFAC;border:1px solid rgba(134,239,172,.25)}
+    .statusSoon{background:rgba(255,138,31,.18);color:#FDBA74;border:1px solid rgba(253,186,116,.25)}
+    @media(max-width:850px){.grid,.row,.row3,.categoryManagerItem{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.top{display:block}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>لوحة إدارة طرف الخيط</h1>
+      <p>الفئات المفتوحة فقط، بدون تقسيمات قديمة</p>
+    </div>
+    <div class="actions">
+      <button onclick="refreshCache()">تحديث الكاش</button>
+      <button class="ghost" onclick="loadAll()">تحديث البيانات</button>
+      <button class="ghost" onclick="logout()">خروج</button>
+    </div>
+  </div>
+
+  <section id="login" class="card">
+    <h2>دخول الأدمن</h2>
+    <label>كلمة السر</label>
+    <input id="password" type="password" placeholder="ADMIN_PASSWORD">
+    <div class="actions"><button onclick="login()">دخول</button></div>
+    <div class="notice">لازم تضيف في server/.env:
+ADMIN_PASSWORD="اكتب_كلمة_سر_قوية"</div>
+  </section>
+
+  <section id="app" class="hidden">
+    <section class="card wide">
+      <h2>إحصائيات</h2>
+      <div class="stats">
+        <div class="stat"><div id="packs" class="num">-</div><div class="lbl">باقات</div></div>
+        <div class="stat"><div id="words" class="num">-</div><div class="lbl">كلمات</div></div>
+        <div class="stat"><div id="cats" class="num">-</div><div class="lbl">فئات هنت</div></div>
+        <div class="stat"><div id="qs" class="num">-</div><div class="lbl">أسئلة</div></div>
+      </div>
+      <div id="msg" class="notice">جاهز</div>
+    </section>
+
+    <section class="card wide">
+      <h2>إدارة الفئات</h2>
+      <p>افتح أي فئة من قريباً حتى تظهر في قائمة إضافة الأسئلة. إذا أرجعتها قريباً تختفي من الأدمن وتظل كفئة مقفلة في اللعبة بعد ربط الشاشة بالسيرفر.</p>
+      <div class="actions">
+        <button class="ghost" onclick="loadCategoryManager()">تحديث الفئات</button>
+      </div>
+      <div id="categoryManagerList" class="categoryManagerList"></div>
+    </section>
+
+
+    <section class="card wide">
+      <h2>إدارة رصيد Premium</h2>
+      <p>اشحن ألعاب Premium لحساب موجود. المستخدم لازم يكون عامل حساب وسجل دخول مرة واحدة حتى يظهر هنا.</p>
+
+      <div class="row">
+        <div>
+          <label>إيميل المستخدم</label>
+          <input id="premiumEmail" placeholder="name@email.com">
+        </div>
+        <div>
+          <label>الرصيد الحالي</label>
+          <div id="premiumUserBox" class="notice">اكتب الإيميل واضغط بحث.</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="ghost" onclick="loadPremiumUser()">بحث عن المستخدم</button>
+        <button onclick="addPremiumCredits(1)">+1 لعبة</button>
+        <button onclick="addPremiumCredits(5)">+5 ألعاب</button>
+        <button onclick="addPremiumCredits(10)">+10 ألعاب</button>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label>ضبط الرصيد يدوياً</label>
+          <input id="premiumSetCredits" type="number" placeholder="مثال: 5">
+        </div>
+        <div style="display:flex;align-items:flex-end">
+          <button class="ghost" style="width:100%" onclick="setPremiumCredits()">ضبط الرصيد</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>إضافة كلمة</h2>
+        <label>الباقة</label><select id="wordPack"></select>
+        <label>الكلمة</label><input id="wordText" placeholder="ميسي / قهوة / ريال مدريد">
+        <div class="row3">
+          <div><label>Tier</label><select id="wordTier"><option>FREE</option><option>PREMIUM</option></select></div>
+          <div><label>Difficulty</label><select id="wordDiff"><option>EASY</option><option>MEDIUM</option><option>HARD</option></select></div>
+          <div><label>الحالة</label><select id="wordActive"><option value="true">مفعلة</option><option value="false">معطلة</option></select></div>
+        </div>
+        <div class="actions"><button onclick="saveWord()">حفظ</button><button class="ghost" onclick="loadWords()">عرض</button></div>
+      </section>
+
+      <section class="card">
+        <h2>آخر الكلمات</h2>
+        <div id="wordsList" class="list"></div>
+      </section>
+
+
+      <section class="card wide">
+        <h2>إضافة بالجملة حسب الفئة</h2>
+        <p>اختار أي فئة مفتوحة، والصق الأسطر حسب القالب. أي فئة تفتحها لاحقاً تظهر هنا تلقائياً.</p>
+
+        <div class="row3">
+          <div>
+            <label>الفئة</label>
+            <select id="bulkCategory" onchange="updateBulkImportHelp()"></select>
+          </div>
+          <div>
+            <label>Tier</label>
+            <select id="bulkTier">
+              <option>FREE</option>
+              <option>PREMIUM</option>
+            </select>
+          </div>
+          <div>
+            <label>Difficulty</label>
+            <select id="bulkDiff" onchange="updateBulkImportHelp()">
+              <option>EASY</option>
+              <option>MEDIUM</option>
+              <option>HARD</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>السؤال الثابت، عند الحاجة</label>
+            <input id="bulkQuestion" placeholder="يتغير تلقائياً حسب الفئة">
+          </div>
+          <div>
+            <label>Fixed Points اختياري</label>
+            <input id="bulkFixedPoints" type="number" placeholder="اتركه فاضي إذا مش محتاج">
+          </div>
+        </div>
+
+        <div id="bulkHelp" class="notice help">اختار فئة حتى يظهر القالب.</div>
+
+        <label>الأسطر</label>
+        <textarea id="bulkLines" style="min-height:230px" placeholder="الصق الأسطر هنا"></textarea>
+
+        <div class="actions">
+          <button onclick="saveBulkQuestions()">حفظ الكل</button>
+          <button class="ghost" onclick="fillBulkExample()">مثال حسب الفئة</button>
+          <button class="ghost" onclick="$('bulkLines').value=''">تفريغ</button>
+        </div>
+
+        <div id="bulkResult" class="notice">جاهز للإضافة بالجملة.</div>
+      </section>
+
+
+      <section class="card">
+        <h2>إضافة سؤال هنت</h2>
+        <label>الفئة</label><select id="cat" onchange="setChallenge()"></select>
+        <div id="categoryHelp" class="notice help">اختار فئة حتى تظهر طريقة إدخالها.</div>
+        <div id="questionSummaryBox" class="notice">إحصائيات الفئة تظهر هنا.</div>
+
+        <div class="row">
+          <div><label>ID اختياري</label><input id="qid" placeholder="اتركه فاضي"></div>
+          <div><label>Challenge</label><input id="challenge" readonly></div>
+        </div>
+
+        <section id="sectionQuestion">
+          <label id="questionLabel">السؤال</label>
+          <input id="qtext" placeholder="اكتب السؤال">
+        </section>
+
+        <label id="answerLabel">الجواب</label>
+        <input id="answer" placeholder="اكتب الجواب الصحيح">
+
+        <section id="sectionImages">
+          <div class="row">
+            <div><label>صورة السؤال URL</label><input id="qimg" placeholder="اختياري"></div>
+            <div><label>صورة الجواب URL</label><input id="aimg" placeholder="اختياري"></div>
+          </div>
+        </section>
+
+        <section id="sectionHints">
+          <label>الهنتات</label>
+          <div class="row">
+            <input id="h1" placeholder="هنت 1">
+            <input id="h2" placeholder="هنت 2">
+            <input id="h3" placeholder="هنت 3">
+            <input id="h4" placeholder="هنت 4">
+          </div>
+        </section>
+
+        <section id="sectionPromptItems">
+          <label id="promptItemsLabel">Prompt Items مفصولة بـ |</label>
+          <input id="promptItems" placeholder="مثال: 🧊|🐻 أو ميسي|نيمار|سواريز">
+        </section>
+
+        <section id="sectionQrItems">
+          <label id="qrItemsLabel">QR Items مفصولة بـ |</label>
+          <input id="qrItems" placeholder="اختياري">
+          <label id="privateTextLabel">Private Text</label>
+          <input id="privateText" placeholder="اختياري">
+        </section>
+
+        <div class="row3">
+          <div><label>Fixed Points</label><input id="fixedPoints" type="number" placeholder="اختياري"></div>
+          <div><label>Tier</label><select id="qtier"><option>FREE</option><option>PREMIUM</option></select></div>
+          <div><label>Difficulty</label><select id="qdiff"><option>EASY</option><option>MEDIUM</option><option>HARD</option></select></div>
+        </div>
+
+        <div class="actions"><button onclick="saveQuestion()">حفظ السؤال</button><button class="ghost" onclick="clearQuestionForm()">تفريغ</button><button class="ghost" onclick="loadQuestions();loadQuestionSummary()">عرض</button></div>
+      </section>
+
+      <section class="card">
+        <h2>أسئلة الفئة المختارة</h2>
+        <div class="row3">
+          <div>
+            <label>فلتر Tier</label>
+            <select id="questionTierFilter" onchange="loadQuestions()">
+              <option value="">الكل</option>
+              <option value="FREE">FREE</option>
+              <option value="PREMIUM">PREMIUM</option>
+            </select>
+          </div>
+          <div>
+            <label>فلتر Difficulty</label>
+            <select id="questionDiffFilter" onchange="loadQuestions()">
+              <option value="">الكل</option>
+              <option value="EASY">EASY</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HARD">HARD</option>
+            </select>
+          </div>
+          <div>
+            <label>الحالة</label>
+            <select id="questionActiveFilter" onchange="loadQuestions()">
+              <option value="all">الكل</option>
+              <option value="true">مفعلة</option>
+              <option value="false">معطلة</option>
+            </select>
+          </div>
+        </div>
+        <div id="questionsCountBox" class="notice">اختار فئة حتى تظهر كل الأسئلة.</div>
+        <div id="questionsList" class="list"></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script>
+let opts={wordPacks:[],hintCategories:[]};
+const $=id=>document.getElementById(id);
+const pass=()=>sessionStorage.getItem('adminPassword')||$('password')?.value||'';
+const esc=s=>String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function msg(t){$('msg').textContent=t}
+async function api(url,o={}){
+  const r=await fetch(url,{...o,headers:{'Content-Type':'application/json','x-admin-password':pass(),...(o.headers||{})}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||d.ok===false)throw new Error(d.message||'خطأ');
+  return d;
+}
+async function login(){
+  try{await api('/admin/api/login',{method:'POST',body:JSON.stringify({adminPassword:$('password').value})});sessionStorage.setItem('adminPassword',$('password').value);$('login').classList.add('hidden');$('app').classList.remove('hidden');await loadAll()}catch(e){alert(e.message)}
+}
+function logout(){sessionStorage.removeItem('adminPassword');location.reload()}
+async function loadAll(){await Promise.all([loadOptions(),loadStats()]);await Promise.all([loadWords(),loadQuestions()]);loadCategoryManager().catch(e=>msg('تعذر تحميل إدارة الفئات: '+e.message))}
+async function loadStats(){
+  const d=await api('/admin/api/stats');
+  $('packs').textContent=d.db.wordPacks;$('words').textContent=d.db.words;$('cats').textContent=d.db.hintCategories;$('qs').textContent=d.db.hintQuestions;
+  msg(`الكاش: ${d.cache.ready?'جاهز':'غير جاهز'} | كلمات الكاش: ${d.cache.words} | أسئلة الكاش: ${d.cache.hintQuestions}`);
+}
+async function loadOptions(){
+  opts=await api('/admin/api/options');
+  $('wordPack').innerHTML=opts.wordPacks.map(p=>`<option value="${p.id}">${esc(p.title)} (${p.id})</option>`).join('');
+  $('cat').innerHTML=opts.hintCategories.map(c=>`<option value="${c.id}">${esc(c.title)} (${c.id})</option>`).join('');
+  if($('bulkCategory')){
+    $('bulkCategory').innerHTML=opts.hintCategories.map(c=>`<option value="${c.id}" data-challenge="${esc(c.challengeType || c.id)}">${esc(c.title)} (${c.id})</option>`).join('');
+    updateBulkImportHelp();
+  }
+  setChallenge();
+}
+
+async function loadCategoryManager(){
+  const d=await api('/admin/api/categories');
+  const list = d.categories || [];
+
+  $('categoryManagerList').innerHTML = list.map((category) => {
+    const isOpen = category.isActive && !category.comingSoon;
+    const statusClass = isOpen ? 'statusOpen' : 'statusSoon';
+    const statusText = isOpen ? 'مفتوحة' : 'قريباً';
+    const mainButton = isOpen
+      ? `<button class="ghost" onclick="setCategoryComingSoon('${category.id}', true)">إرجاعها قريباً</button>`
+      : `<button onclick="setCategoryComingSoon('${category.id}', false)">فتح الفئة</button>`;
+
+    return `
+      <div class="categoryManagerItem">
+        <div>
+          <div class="categoryManagerTitle">
+            ${esc(category.title)}
+            <span class="statusBadge ${statusClass}">${statusText}</span>
+          </div>
+          <div class="categoryManagerMeta">
+            ${esc(category.id)} · ${esc(category.challengeType || '-')} · ${esc(category.tier || 'FREE')}
+          </div>
+        </div>
+        <div class="actions" style="margin-top:0">
+          ${mainButton}
+        </div>
+      </div>
+    `;
+  }).join('') || '<div class="notice">لا يوجد فئات</div>';
+}
+
+async function setCategoryComingSoon(categoryId, comingSoon){
+  try{
+    const d=await api('/admin/api/categories/'+encodeURIComponent(categoryId),{
+      method:'PATCH',
+      body:JSON.stringify({comingSoon, isActive:true})
+    });
+
+    msg(d.message+'\\nتم تحديث الكاش تلقائياً.');
+    await Promise.all([loadCategoryManager(), loadOptions(), loadStats()]);
+    await loadQuestions();
+  }catch(e){
+    alert(e.message);
+  }
+}
+
+function show(id, visible){ $(id).classList.toggle('hidden', !visible); }
+
+function setChallenge(){
+  const c=opts.hintCategories.find(x=>x.id===$('cat').value); if(!c)return;
+  const id = c.id;
+  const title = c.title || '';
+
+  $('challenge').value=c.challengeType||'';
+  $('fixedPoints').value=c.fixedPoints||'';
+
+  show('sectionQuestion', true);
+  show('sectionImages', true);
+  show('sectionHints', false);
+  show('sectionPromptItems', false);
+  show('sectionQrItems', false);
+
+  $('qtext').placeholder = 'اكتب السؤال';
+  $('answer').placeholder = 'اكتب الجواب الصحيح';
+  $('questionLabel').textContent = 'السؤال';
+  $('answerLabel').textContent = 'الجواب';
+  $('promptItemsLabel').textContent = 'Prompt Items مفصولة بـ |';
+  $('qrItemsLabel').textContent = 'QR Items مفصولة بـ |';
+  $('privateTextLabel').textContent = 'Private Text';
+
+  if (id === 'QUICK_THINKING') {
+    $('categoryHelp').textContent = 'سرعة البديهة: اكتب سؤال مثل "اذكر 3 دول مطلة على البحر الأحمر". في الجواب اكتب كل الإجابات المقبولة، والمدير يحكم إذا الفريق ذكر العدد المطلوب. الصور اختيارية.';
+    $('qtext').placeholder = 'اذكر 3 دول مطلة على البحر الأحمر';
+    $('answer').placeholder = 'مصر | السعودية | السودان | اليمن | الأردن | إريتريا | جيبوتي';
+  } else if (id === 'EMOJI') {
+    $('categoryHelp').textContent = 'إيموجي: اكتب الإيموجيز في Prompt Items وبينهم | مثل 👑|🦁. اكتب الجواب فقط، واترك الهنتات فاضية.';
+    show('sectionPromptItems', true);
+    $('qtext').placeholder = 'اعرف الكلمة من الإيموجيز';
+    $('promptItemsLabel').textContent = 'الإيموجيز مفصولة بـ |';
+    $('promptItems').placeholder = '👑|🦁';
+  } else if (
+    id === 'CLASSIC_HINT' ||
+    id === 'FOOTBALL_HINT' ||
+    c.challengeType === 'FOOTBALL_HINT' ||
+    c.challengeType === 'CLASSIC_HINT_FOOTBALL' ||
+    c.challengeType === 'classic_hint_football'
+  ) {
+    const isFootballHint =
+      id === 'FOOTBALL_HINT' ||
+      c.challengeType === 'FOOTBALL_HINT' ||
+      c.challengeType === 'CLASSIC_HINT_FOOTBALL' ||
+      c.challengeType === 'classic_hint_football';
+
+    $('categoryHelp').textContent = isFootballHint
+      ? 'هنت كرة قدم: اكتب اسم اللاعب كجواب و 4 هنتات. تبدأ من 60 وتنقص 10 مع كل هنت.'
+      : 'هنت: فئة واحدة فقط. لا سؤال. اكتب الجواب و 4 هنتات. تبدأ من 60 وتنقص 10 مع كل هنت.';
+    show('sectionQuestion', false);
+    show('sectionHints', true);
+    $('answer').placeholder = isFootballHint ? 'اسم اللاعب' : 'الجواب';
+    $('fixedPoints').value = 60;
+
+  } else if (isDrawAndGuessBulkCategory(id, c.challengeType, title)) {
+    $('categoryHelp').textContent = 'ارسم وخمن: اكتب الكلمة في Private Text أو الجواب. اللاعب يمسح QR ويشوف الكلمة ويرسمها، والجواب نفس الكلمة.';
+    show('sectionQrItems', true);
+    $('fixedPoints').value = 60;
+    $('qtext').value = $('qtext').value || 'اختاروا واحد من الفريق يشوف الكلمه ويرسمها';
+    $('qtext').placeholder = 'اختاروا واحد من الفريق يشوف الكلمه ويرسمها';
+    $('privateTextLabel').textContent = 'الكلمة التي تظهر للرسام في QR';
+    $('privateText').placeholder = 'بيتزا';
+    $('answer').placeholder = 'نفس الكلمة، مثال: بيتزا';
+  } else if (id === 'ACTING') {
+    $('categoryHelp').textContent = 'تمثيل: اكتب الكلمة التي ستظهر للممثل في Private Text، واكتب الجواب. بعد التمثيل يتم كشف الإجابة.';
+    show('sectionQrItems', true);
+    $('privateTextLabel').textContent = 'الكلمة الخاصة التي تظهر للممثل';
+    $('privateText').placeholder = 'حارس مرمى';
+    $('qtext').placeholder = 'اختياري: لاعب من الفريق يمثل الكلمة بدون كلام';
+  } else if (id === 'GENERAL_QUESTIONS') {
+    $('categoryHelp').textContent = 'أسئلة عامة: اكتب السؤال والجواب. صورة السؤال وصورة الجواب اختيارية. لا تستخدم الهنتات.';
+    $('qtext').placeholder = 'ما عاصمة الأردن؟';
+    $('answer').placeholder = 'عمّان';
+  } else if (id === 'MEMORY') {
+    $('categoryHelp').textContent = 'تركيز: ضع صورة سؤال أو اكتب العناصر في Prompt Items بالترتيب. تظهر 15 ثانية ثم تختفي.';
+    show('sectionPromptItems', true);
+    $('qtext').placeholder = 'احفظ العناصر بالترتيب';
+    $('promptItemsLabel').textContent = 'العناصر بالترتيب مفصولة بـ |';
+    $('promptItems').placeholder = 'قلم|مفتاح|كوب|ساعة';
+    $('answer').placeholder = 'قلم ثم مفتاح ثم كوب ثم ساعة';
+  } else if (id === 'GUESS_PLAYER') {
+    $('categoryHelp').textContent = 'خمن اللاعب: كل النقاط 60. اكتب عنصرين في QR Items: لاعب/مدرب للفريق الأول | لاعب/مدرب للفريق الثاني.';
+    show('sectionQrItems', true);
+    $('fixedPoints').value = 60;
+    $('qtext').placeholder = 'كل فريق يسأل اللاعب الذي معه حتى يخمنه';
+    $('qrItemsLabel').textContent = 'QR للفريق الأول | QR للفريق الثاني';
+    $('qrItems').placeholder = 'نيمار|مودريتش';
+    $('answer').placeholder = 'اكتب جواب عام مثل: أول فريق يخمن لاعبه';
+  } else if (id === 'COMMON_CLUB') {
+    $('categoryHelp').textContent = 'النادي المشترك: اكتب اللاعبين في Prompt Items، والجواب هو النادي المشترك بينهم.';
+    show('sectionPromptItems', true);
+    $('qtext').placeholder = 'ما النادي المشترك بين هؤلاء اللاعبين؟';
+    $('promptItemsLabel').textContent = 'أسماء اللاعبين مفصولة بـ |';
+    $('promptItems').placeholder = 'ميسي|تشافي|إنييستا|بوسكيتس';
+    $('answer').placeholder = 'برشلونة';
+  } else if (id === 'WORD_BY_WORD') {
+    $('categoryHelp').textContent = 'كلمة بكلمة: كل النقاط 60. اكتب الكلمة المشتركة في Private Text أو الجواب. QR واحد مشترك للاعب من كل فريق.';
+    show('sectionQrItems', true);
+    $('fixedPoints').value = 60;
+    $('qtext').placeholder = 'لاعب من كل فريق يشوف نفس الكلمة';
+    $('privateTextLabel').textContent = 'الكلمة المشتركة التي تظهر في QR';
+    $('privateText').placeholder = 'لوكا مودريتش';
+    $('answer').placeholder = 'لوكا مودريتش';
+  } else {
+    $('categoryHelp').textContent = 'فئة مفتوحة جديدة: اكتب السؤال والجواب، واستعمل الصور أو Prompt Items أو QR حسب نظام الفئة الذي سنحدده.';
+    $('qtext').placeholder = 'اكتب السؤال';
+    $('answer').placeholder = 'اكتب الجواب';
+  }
+
+  loadQuestionSummary().catch(()=>{});
+  loadQuestions().catch(()=>{});
+}
+
+
+function renderPremiumUser(user){
+  if(!user){
+    $('premiumUserBox').textContent = 'اكتب الإيميل واضغط بحث.';
+    return;
+  }
+
+  const wallet = user.wallet || {};
+  $('premiumUserBox').textContent =
+    `المستخدم: ${user.displayName || '-'}\n` +
+    `الإيميل: ${user.email || '-'}\n` +
+    `الرصيد الحالي: ${wallet.premiumGameCredits || 0} ألعاب Premium\n` +
+    `إجمالي المشحون: ${wallet.totalPurchasedCredits || 0}\n` +
+    `إجمالي المستهلك: ${wallet.totalConsumedCredits || 0}`;
+}
+
+async function loadPremiumUser(){
+  try{
+    const email = $('premiumEmail').value.trim().toLowerCase();
+    if(!email){ alert('اكتب إيميل المستخدم'); return; }
+
+    const d = await api('/admin/api/premium-user?email=' + encodeURIComponent(email));
+    renderPremiumUser(d.user);
+    msg('تم تحميل رصيد المستخدم.');
+  }catch(e){
+    renderPremiumUser(null);
+    alert(e.message);
+  }
+}
+
+async function addPremiumCredits(amount){
+  try{
+    const email = $('premiumEmail').value.trim().toLowerCase();
+    if(!email){ alert('اكتب إيميل المستخدم'); return; }
+
+    const d = await api('/admin/api/premium-user/add-credits',{
+      method:'POST',
+      body:JSON.stringify({email, credits:amount})
+    });
+
+    renderPremiumUser(d.user);
+    msg(d.message);
+  }catch(e){
+    alert(e.message);
+  }
+}
+
+async function setPremiumCredits(){
+  try{
+    const email = $('premiumEmail').value.trim().toLowerCase();
+    const credits = Number($('premiumSetCredits').value);
+
+    if(!email){ alert('اكتب إيميل المستخدم'); return; }
+    if(!Number.isInteger(credits) || credits < 0 || credits > 1000){
+      alert('اكتب رصيد صحيح من 0 إلى 1000');
+      return;
+    }
+
+    const d = await api('/admin/api/premium-user/set-credits',{
+      method:'POST',
+      body:JSON.stringify({email, credits})
+    });
+
+    renderPremiumUser(d.user);
+    msg(d.message);
+  }catch(e){
+    alert(e.message);
+  }
+}
+
+
+
+function formatTierSummary(label, item){
+  const d = item?.difficulties || {};
+  return `${label}: ${item?.total || 0} | سهل ${d.EASY || 0} | متوسط ${d.MEDIUM || 0} | صعب ${d.HARD || 0}`;
+}
+
+function renderQuestionSummary(summary){
+  if(!$('questionSummaryBox')) return;
+
+  const free = summary?.tiers?.FREE || {};
+  const premium = summary?.tiers?.PREMIUM || {};
+
+  $('questionSummaryBox').textContent =
+    `إحصائيات الأسئلة المفعلة لهذه الفئة\n` +
+    `المجموع: ${summary?.total || 0}\n` +
+    `${formatTierSummary('FREE', free)}\n` +
+    `${formatTierSummary('PREMIUM', premium)}`;
+}
+
+async function loadQuestionSummary(){
+  const d = await api('/admin/api/hint-question-summary?categoryId=' + encodeURIComponent($('cat').value || ''));
+  renderQuestionSummary(d.summary);
+}
+
+function arrayToInput(value){
+  if(!Array.isArray(value)) return '';
+  return value.map((item) => {
+    if(typeof item === 'string') return item;
+    return item?.value || item?.text || item?.answer || item?.label || '';
+  }).filter(Boolean).join('|');
+}
+
+function editQuestion(id){
+  const q = (window.__lastHintQuestions || []).find((item) => item.id === id);
+  if(!q){ alert('لم أجد السؤال في القائمة الحالية'); return; }
+
+  $('qid').value = q.id || '';
+  $('cat').value = q.categoryId || $('cat').value;
+  setChallenge();
+
+  $('challenge').value = q.challengeType || '';
+  $('qtext').value = q.question || q.prompt || q.text || q.title || '';
+  $('answer').value = q.answer || '';
+  $('qimg').value = q.questionImageUrl || '';
+  $('aimg').value = q.answerImageUrl || '';
+
+  const hints = Array.isArray(q.hints) ? q.hints : [];
+  $('h1').value = hints[0] || '';
+  $('h2').value = hints[1] || '';
+  $('h3').value = hints[2] || '';
+  $('h4').value = hints[3] || '';
+
+  $('promptItems').value = arrayToInput(q.promptItems);
+  $('qrItems').value = arrayToInput(q.qrItems);
+  $('privateText').value = q.privateText || '';
+  $('fixedPoints').value = q.fixedPoints ?? '';
+  $('qtier').value = q.tier || 'FREE';
+  $('qdiff').value = q.difficulty || 'MEDIUM';
+
+  msg('تم تحميل السؤال للتعديل. عدّل الحقول ثم اضغط حفظ السؤال.');
+  $('cat').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+async function deleteQuestion(id){
+  const ok = confirm('أكيد بدك تحذف هذا السؤال نهائياً؟');
+  if(!ok) return;
+
+  try{
+    const d = await api('/admin/api/hint-questions/' + encodeURIComponent(id), {method:'DELETE'});
+    msg(d.message || 'تم حذف السؤال.');
+    await loadQuestions();
+    await loadQuestionSummary();
+    await loadStats();
+  }catch(e){
+    alert(e.message);
+  }
+}
+
+function clearQuestionForm(){
+  ['qid','qtext','answer','qimg','aimg','h1','h2','h3','h4','promptItems','qrItems','privateText'].forEach(id=>$(id).value='');
+  $('fixedPoints').value = '';
+  msg('تم تفريغ نموذج السؤال.');
+}
+
+
+async function saveWord(){
+  try{
+    const d=await api('/admin/api/words',{method:'POST',body:JSON.stringify({packId:$('wordPack').value,text:$('wordText').value,tier:$('wordTier').value,difficulty:$('wordDiff').value,isActive:$('wordActive').value==='true'})});
+    $('wordText').value=''; msg(d.message+' — اكبس تحديث الكاش بعد ما تخلص إضافة.'); await loadWords(); await loadStats();
+  }catch(e){alert(e.message)}
+}
+async function loadWords(){
+  const d=await api('/admin/api/words?packId='+encodeURIComponent($('wordPack').value||''));
+  $('wordsList').innerHTML=d.words.map(w=>`<div class="item"><b>${esc(w.text)}</b><small>${esc(w.pack?.title)} · ${w.tier} · ${w.difficulty} · ${w.isActive?'مفعلة':'معطلة'}</small><div class="actions"><button class="ghost" onclick="toggleWord('${w.id}',${!w.isActive})">${w.isActive?'تعطيل':'تفعيل'}</button></div></div>`).join('')||'<div class="notice">لا يوجد كلمات</div>';
+}
+async function toggleWord(id,isActive){await api('/admin/api/words/'+id,{method:'PATCH',body:JSON.stringify({isActive})});await loadWords();await loadStats()}
+
+
+
+function isDrawAndGuessBulkCategory(categoryId, challengeType, title){
+  const joined = [categoryId, challengeType, title]
+    .map((value) => String(value || '').trim().toUpperCase())
+    .join(' ');
+  return joined.includes('DRAW') || joined.includes('DRAW_GUESS') || joined.includes('DRAW_AND_GUESS') || joined.includes('DRAWING') || joined.includes('PICTIONARY') || joined.includes('ارسم') || joined.includes('رسم');
+}
+
+function getBulkCategoryMeta(){
+  return opts.hintCategories.find((item) => item.id === $('bulkCategory')?.value) || null;
+}
+
+function getBulkTemplate(categoryId, challengeType, diff){
+  const id = categoryId || '';
+  const type = challengeType || id;
+  const category = getBulkCategoryMeta();
+  const title = category?.title || '';
+
+  if(type === 'GUESS_PLAYER' || id === 'GUESS_PLAYER'){
+    return {
+      question:'اسألوا بعض لحتى حدا فيكم يخمن أول',
+      points:'60',
+      help:'خمن اللاعب: كل سطر لاعب الفريق الأول | لاعب الفريق الثاني',
+      placeholder:'كريستيانو رونالدو | ليونيل ميسي\nنيمار | كيليان مبابي',
+      sample:'كريستيانو رونالدو | ليونيل ميسي\nنيمار | كيليان مبابي\nمحمد صلاح | لوكا مودريتش'
+    };
+  }
+
+  if(type === 'COMMON_CLUB' || id === 'COMMON_CLUB'){
+    if(diff === 'HARD'){
+      return {
+        question:'ما النادي المشترك بين هؤلاء اللاعبين؟',
+        points:'',
+        help:'النادي المشترك صعب: لاعب 1 | لاعب 2 | لاعب 3 | لاعب 4 | النادي',
+        placeholder:'ميسي | نيمار | سواريز | بوسكيتس | برشلونة',
+        sample:'ميسي | نيمار | سواريز | بوسكيتس | برشلونة\nكريستيانو رونالدو | بنزيما | راموس | مودريتش | ريال مدريد\nصلاح | ماني | فان دايك | أليسون | ليفربول'
+      };
+    }
+    if(diff === 'MEDIUM'){
+      return {
+        question:'ما النادي المشترك بين هؤلاء اللاعبين؟',
+        points:'',
+        help:'النادي المشترك متوسط: لاعب 1 | لاعب 2 | لاعب 3 | النادي',
+        placeholder:'ميسي | نيمار | سواريز | برشلونة',
+        sample:'ميسي | نيمار | سواريز | برشلونة\nكريستيانو رونالدو | بنزيما | راموس | ريال مدريد\nصلاح | ماني | فان دايك | ليفربول'
+      };
+    }
+    return {
+      question:'ما النادي المشترك بين هؤلاء اللاعبين؟',
+      points:'',
+      help:'النادي المشترك سهل: لاعب 1 | لاعب 2 | النادي',
+      placeholder:'ميسي | نيمار | برشلونة',
+      sample:'ميسي | نيمار | برشلونة\nكريستيانو رونالدو | بنزيما | ريال مدريد\nصلاح | ماني | ليفربول'
+    };
+  }
+
+  if(type === 'GENERAL_QUESTIONS' || id === 'GENERAL_QUESTIONS'){
+    return {
+      question:'',
+      points:'',
+      help:'أسئلة عامة: كل سطر السؤال | الجواب | رابط صورة السؤال اختياري | رابط صورة الجواب اختياري',
+      placeholder:'ما عاصمة الأردن؟ | عمّان\nمن صاحب لوحة الموناليزا؟ | ليوناردو دافنشي',
+      sample:'ما عاصمة الأردن؟ | عمّان\nمن صاحب لوحة الموناليزا؟ | ليوناردو دافنشي\nما أكبر كوكب في المجموعة الشمسية؟ | المشتري'
+    };
+  }
+
+  if(
+    type === 'CLASSIC_HINT' ||
+    id === 'CLASSIC_HINT' ||
+    type === 'FOOTBALL_HINT' ||
+    id === 'FOOTBALL_HINT' ||
+    type === 'CLASSIC_HINT_FOOTBALL' ||
+    id === 'CLASSIC_HINT_FOOTBALL' ||
+    type === 'classic_hint_football' ||
+    id === 'classic_hint_football'
+  ){
+    const isFootballHint =
+      type === 'FOOTBALL_HINT' ||
+      id === 'FOOTBALL_HINT' ||
+      type === 'CLASSIC_HINT_FOOTBALL' ||
+      id === 'CLASSIC_HINT_FOOTBALL' ||
+      type === 'classic_hint_football' ||
+      id === 'classic_hint_football';
+
+    return {
+      question:'',
+      points:'60',
+      help: isFootballHint
+        ? 'هنت كرة قدم: كل سطر اسم اللاعب | هنت 1 | هنت 2 | هنت 3 | هنت 4'
+        : 'هنت: كل سطر الجواب | هنت 1 | هنت 2 | هنت 3 | هنت 4',
+      placeholder: isFootballHint
+        ? 'ليونيل ميسي | أرجنتيني | لعب في برشلونة | فاز بكأس العالم 2022 | يلقب بالبرغوث'
+        : 'الأردن | دولة عربية | عاصمتها عمّان | فيها البتراء | تقع في بلاد الشام',
+      sample: isFootballHint
+        ? 'ليونيل ميسي | أرجنتيني | لعب في برشلونة | فاز بكأس العالم 2022 | يلقب بالبرغوث\nكريستيانو رونالدو | برتغالي | لعب لريال مدريد | فاز بخمس كرات ذهبية | هداف تاريخي لدوري الأبطال'
+        : 'الأردن | دولة عربية | عاصمتها عمّان | فيها البتراء | تقع في بلاد الشام\nليونيل ميسي | لاعب أرجنتيني | لعب في برشلونة | فاز بكأس العالم | يلقب بالبرغوث'
+    };
+  }
+
+  if(type === 'EMOJI' || id === 'EMOJI'){
+    return {
+      question:'اعرف الجواب من الإيموجيز',
+      points:'',
+      help:'إيموجي: كل سطر إيموجي 1 | إيموجي 2 | الجواب. تقدر تحط 2 أو 3 إيموجيز قبل الجواب.',
+      placeholder:'👑 | 🦁 | الأسد\n🇧🇷 | ⚽ | البرازيل',
+      sample:'👑 | 🦁 | الأسد\n🇧🇷 | ⚽ | البرازيل\n🎬 | 🦇 | باتمان'
+    };
+  }
+
+  if(type === 'QUICK_THINKING' || id === 'QUICK_THINKING'){
+    return {
+      question:'',
+      points:'',
+      help:'سرعة البديهة: كل سطر السؤال | إجابة 1 | إجابة 2 | إجابة 3 ...',
+      placeholder:'اذكر 3 دول تطل على البحر الأحمر | الأردن | السعودية | مصر | السودان | اليمن',
+      sample:'اذكر 3 دول تطل على البحر الأحمر | الأردن | السعودية | مصر | السودان | اليمن\nاذكر 3 لاعبين فازوا بالكرة الذهبية | ميسي | رونالدو | مودريتش | بنزيما'
+    };
+  }
+
+  if(isDrawAndGuessBulkCategory(id, type, title)){
+    return {
+      question:'اختاروا واحد من الفريق يشوف الكلمه ويرسمها',
+      points:'60',
+      help:'ارسم وخمن: كل سطر كلمة أو عبارة واحدة. نفس الكلمة تظهر في QR وهي نفسها الجواب.',
+      placeholder:'بيتزا\nبرج إيفل\nسيارة إسعاف\nقوس قزح',
+      sample:'بيتزا\nبرج إيفل\nسيارة إسعاف\nقوس قزح\nخريطة كنز'
+    };
+  }
+
+  if(type === 'ACTING' || id === 'ACTING'){
+    return {
+      question:'مثّل الكلمة بدون كلام',
+      points:'',
+      help:'تمثيل: كل سطر الكلمة أو العبارة | الجواب اختياري. إذا ما كتبت جواب، الجواب نفسه الكلمة.',
+      placeholder:'حارس مرمى غاضب\nشارع البترا وقت الزحمة',
+      sample:'حارس مرمى غاضب\nشارع البترا وقت الزحمة\nسجاد تركي ثقيل'
+    };
+  }
+
+  if(type === 'MEMORY' || id === 'MEMORY'){
+    return {
+      question:'احفظ العناصر بالترتيب',
+      points:'',
+      help:'تركيز: كل سطر عنصر 1 | عنصر 2 | عنصر 3 | الجواب النهائي',
+      placeholder:'قلم | مفتاح | ساعة | قلم ثم مفتاح ثم ساعة',
+      sample:'قلم | مفتاح | ساعة | قلم ثم مفتاح ثم ساعة\nتفاحة | كتاب | كوب | تفاحة ثم كتاب ثم كوب'
+    };
+  }
+
+  if(type === 'WORD_BY_WORD' || id === 'WORD_BY_WORD'){
+    return {
+      question:'لاعب من كل فريق يشوف نفس الكلمة',
+      points:'60',
+      help:'كلمة بكلمة: كل سطر الكلمة فقط، أو الكلمة | الجواب.',
+      placeholder:'لوكا مودريتش\nبرشلونة',
+      sample:'لوكا مودريتش\nبرشلونة\nكأس العالم'
+    };
+  }
+
+  return {
+    question:'',
+    points:'',
+    help:'فئة مستقبلية/عامة: كل سطر السؤال أو النص | الجواب. وإذا فيه عناصر إضافية حطها بينهما بـ |',
+    placeholder:'السؤال أو النص | الجواب',
+    sample:'السؤال الأول | الجواب الأول\nالسؤال الثاني | الجواب الثاني'
+  };
+}
+
+function updateBulkImportHelp(){
+  if(!$('bulkCategory')) return;
+  const category = getBulkCategoryMeta();
+  const diff = $('bulkDiff').value;
+  const template = getBulkTemplate(category?.id, category?.challengeType, diff);
+
+  $('bulkHelp').textContent = template.help;
+  $('bulkLines').placeholder = template.placeholder;
+  $('bulkQuestion').value = template.question;
+  $('bulkFixedPoints').value = template.points;
+}
+
+function fillBulkExample(){
+  const category = getBulkCategoryMeta();
+  const diff = $('bulkDiff').value;
+  const template = getBulkTemplate(category?.id, category?.challengeType, diff);
+  $('bulkLines').value = template.sample;
+  $('bulkQuestion').value = template.question;
+  $('bulkFixedPoints').value = template.points;
+}
+
+async function saveBulkQuestions(){
+  try{
+    const category = getBulkCategoryMeta();
+    const linesText = $('bulkLines').value.trim();
+
+    if(!category){ alert('اختار الفئة.'); return; }
+    if(!linesText){ alert('الصق الأسطر أولاً.'); return; }
+
+    const linesCount = linesText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).length;
+    const ok = confirm(`سيتم حفظ ${linesCount} سؤال في فئة ${category.title}. متابعة؟`);
+    if(!ok) return;
+
+    const d = await api('/admin/api/hint-questions/bulk',{
+      method:'POST',
+      body:JSON.stringify({
+        categoryId:category.id,
+        question:$('bulkQuestion').value,
+        tier:$('bulkTier').value,
+        difficulty:$('bulkDiff').value,
+        fixedPoints:$('bulkFixedPoints').value,
+        linesText
+      })
+    });
+
+    $('bulkResult').textContent =
+      `${d.message}\n` +
+      `الفئة: ${category.title}\n` +
+      `الصعوبة: ${$('bulkDiff').value}\n` +
+      `النوع: ${$('bulkTier').value}\n` +
+      `ملاحظة: إذا كان نفس السطر موجود سابقاً، يتم تحديثه بدل تكراره.`;
+
+    msg(d.message);
+    await loadOptions();
+
+    if($('cat').value === category.id){
+      await loadQuestions();
+      await loadQuestionSummary();
+    }
+
+    await loadStats();
+  }catch(e){
+    alert(e.message);
+    $('bulkResult').textContent = 'فشل الحفظ:\n' + e.message;
+  }
+}
+
+async function saveQuestion(){
+  try{
+    const body={id:$('qid').value,categoryId:$('cat').value,challengeType:$('challenge').value,question:$('qtext').value,answer:$('answer').value,questionImageUrl:$('qimg').value,answerImageUrl:$('aimg').value,hint1:$('h1').value,hint2:$('h2').value,hint3:$('h3').value,hint4:$('h4').value,promptItems:$('promptItems').value,qrItems:$('qrItems').value,privateText:$('privateText').value,fixedPoints:$('fixedPoints').value,tier:$('qtier').value,difficulty:$('qdiff').value,isActive:true};
+    const d=await api('/admin/api/hint-questions',{method:'POST',body:JSON.stringify(body)});
+    ['qid','qtext','answer','qimg','aimg','h1','h2','h3','h4','promptItems','qrItems','privateText'].forEach(id=>$(id).value='');
+    msg(d.message+' — تم تحديث القائمة والإحصائيات.'); await loadQuestions(); await loadQuestionSummary(); await loadStats();
+  }catch(e){alert(e.message)}
+}
+
+async function updateQuestionTier(id, tier){
+  try{
+    await api('/admin/api/hint-questions/'+encodeURIComponent(id),{
+      method:'PATCH',
+      body:JSON.stringify({tier})
+    });
+
+    msg('تم تغيير السؤال إلى ' + tier + '.');
+    await loadQuestions();
+    await loadQuestionSummary();
+    await loadStats();
+  }catch(e){
+    alert(e.message);
+  }
+}
+
+async function updateQuestionDifficulty(id, difficulty){
+  try{
+    await api('/admin/api/hint-questions/'+encodeURIComponent(id),{
+      method:'PATCH',
+      body:JSON.stringify({difficulty})
+    });
+
+    msg('تم تغيير الصعوبة إلى ' + difficulty + '.');
+    await loadQuestions();
+    await loadQuestionSummary();
+    await loadStats();
+  }catch(e){
+    alert(e.message);
+  }
+}
+
+function getQuestionMainText(q){
+  return q.question || q.prompt || q.text || q.title || q.promptItems?.join(' | ') || q.hints?.slice(0,2).join(' / ') || '';
+}
+
+
+async function loadQuestions(){
+  const params = new URLSearchParams();
+  params.set('categoryId', $('cat').value || '');
+
+  if($('questionTierFilter')?.value) params.set('tier', $('questionTierFilter').value);
+  if($('questionDiffFilter')?.value) params.set('difficulty', $('questionDiffFilter').value);
+  if($('questionActiveFilter')?.value) params.set('active', $('questionActiveFilter').value);
+
+  const d=await api('/admin/api/hint-questions?' + params.toString());
+  window.__lastHintQuestions = d.questions || [];
+
+  if($('questionsCountBox')){
+    $('questionsCountBox').textContent =
+      `المعروض الآن: ${window.__lastHintQuestions.length} سؤال\n` +
+      `تقدر تعدل السؤال، تغيره FREE/PREMIUM، تغير الصعوبة، تعطله أو تحذفه.`;
+  }
+
+  $('questionsList').innerHTML=window.__lastHintQuestions.map(q=>{
+    const nextTier = q.tier === 'PREMIUM' ? 'FREE' : 'PREMIUM';
+
+    return `
+      <div class="item">
+        <b>${esc(q.answer)}</b>
+        <small>${esc(q.category?.title)} · ${q.challengeType} · ${q.tier} · ${q.difficulty} · ${q.isActive?'مفعلة':'معطلة'}</small>
+        <small>${esc(getQuestionMainText(q))}</small>
+        <div class="actions">
+          <button class="ghost" onclick="editQuestion('${q.id}')">تعديل</button>
+          <button class="ghost" onclick="updateQuestionTier('${q.id}','${nextTier}')">حوّله إلى ${nextTier}</button>
+          <button class="ghost" onclick="updateQuestionDifficulty('${q.id}','EASY')">سهل</button>
+          <button class="ghost" onclick="updateQuestionDifficulty('${q.id}','MEDIUM')">متوسط</button>
+          <button class="ghost" onclick="updateQuestionDifficulty('${q.id}','HARD')">صعب</button>
+          <button class="ghost" onclick="toggleQuestion('${q.id}',${!q.isActive})">${q.isActive?'تعطيل':'تفعيل'}</button>
+          <button class="ghost" onclick="deleteQuestion('${q.id}')">حذف</button>
+        </div>
+      </div>
+    `;
+  }).join('')||'<div class="notice">لا يوجد أسئلة مطابقة للفلاتر</div>';
+}
+
+async function toggleQuestion(id,isActive){
+  await api('/admin/api/hint-questions/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({isActive})});
+  await loadQuestions();
+  await loadQuestionSummary();
+  await loadStats();
+}
+
+async function refreshCache(){try{const d=await api('/admin/api/refresh-cache',{method:'POST'});msg(d.message+'\\n'+JSON.stringify(d.stats,null,2));await loadStats()}catch(e){alert(e.message)}}
+if(sessionStorage.getItem('adminPassword')){ $('login').classList.add('hidden'); $('app').classList.remove('hidden'); loadAll().catch(e=>{alert(e.message);logout()})}
+</script>
+</body>
+</html>

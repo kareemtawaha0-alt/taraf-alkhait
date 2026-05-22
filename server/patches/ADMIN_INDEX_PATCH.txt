@@ -1,0 +1,46 @@
+تفعيل لوحة الإدارة داخل server/src/index.js
+
+1) أضف هذا السطر فوق مع الـ require:
+
+const adminRoutes = require('./routes/adminRoutes');
+
+
+2) تحت هذا السطر:
+
+app.use('/voice', voiceRoutes);
+
+أضف:
+
+app.use('/admin', adminRoutes);
+
+
+يعني يصير عندك تقريبًا:
+
+const voiceRoutes = require('./routes/voiceRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const { safeLoadContentCache, getContentCacheStats } = require('./data/contentCache');
+
+...
+
+app.use('/voice', voiceRoutes);
+app.use('/admin', adminRoutes);
+
+
+3) افتح server/.env وأضف:
+
+ADMIN_PASSWORD="اكتب_كلمة_سر_قوية"
+
+
+4) أعد تشغيل السيرفر:
+
+Ctrl + C
+npm run dev
+
+
+5) افتح:
+
+http://localhost:4000/admin
+
+
+ملاحظة:
+بعد إضافة كلمات أو أسئلة من لوحة الإدارة، اكبس زر "تحديث الكاش" حتى تدخل الداتا الجديدة في اللعبة بدون إعادة تشغيل السيرفر.

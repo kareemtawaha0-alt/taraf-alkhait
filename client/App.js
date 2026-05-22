@@ -1,0 +1,811 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Platform, SafeAreaView, StatusBar, StyleSheet, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { io } from 'socket.io-client';
+import { getInitialLobbyCodeFromUrl } from './src/utils/inviteLink';
+import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
+import { SOCKET_EVENTS, GAME_STATUS, GAME_TYPES } from '@almokhber/shared';
+import { getServerUrl } from './src/config/server';
+import { COLORS } from './src/theme/colors';
+import LobbyScreen from './src/screens/LobbyScreen';
+import RoleSelectionScreen from './src/screens/RoleSelectionScreen';
+import GameScreen from './src/screens/GameScreen';
+import HintSetupScreen from './src/screens/HintSetupScreen';
+import HintGameScreen from './src/screens/HintGameScreen';
+import { leaveVoiceSession } from './src/services/voiceSession';
+import { supabase, isSupabaseConfigured } from './src/services/supabaseClient';
+
+
+const SESSION_KEY = 'almokhber.session.v1';
+
+function getAuthDisplayName(user) {
+  return (
+    user?.user_metadata?.displayName ||
+    user?.user_metadata?.fullName ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')?.[0] ||
+    ''
+  );
+}
+
+function makeClientId() {
+  return `client_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+}
+
+async function saveSession(nextSession) {
+  try {
+    await AsyncStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        clientId: nextSession.clientId,
+        nickname: nextSession.nickname || '',
+        lobbyCode: nextSession.lobbyCode || ''
+      })
+    );
+  } catch (_) {}
+}
+
+export default function App() {
+  const serverUrl = useMemo(() => getServerUrl(), []);
+
+  const socketRef = useRef(null);
+  const pendingEmitRef = useRef(null);
+  const leavingRef = useRef(false);
+  const nicknameRef = useRef('');
+  const lobbyCodeRef = useRef('');
+
+  const [socketReady, setSocketReady] = useState(false);
+  const [screen, setScreen] = useState('lobby');
+  const [clientId, setClientId] = useState(null);
+  const [nickname, setNickname] = useState('');
+  const [lobbyCode, setLobbyCode] = useState('');
+  const [game, setGame] = useState(null);
+  const [error, setError] = useState('');
+  const [authUser, setAuthUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [premiumWallet, setPremiumWallet] = useState(null);
+  const [walletLoading, setWalletLoading] = useState(false);
+
+  useEffect(() => {
+    nicknameRef.current = nickname;
+  }, [nickname]);
+
+  useEffect(() => {
+    lobbyCodeRef.current = lobbyCode;
+  }, [lobbyCode]);
+
+  const currentPlayer = useMemo(() => {
+    if (!game || !clientId) return null;
+    return game.players.find((player) => player.clientId === clientId) || null;
+  }, [game, clientId]);
+
+  useEffect(() => {
+    async function boot() {
+      const inviteCode = await getInitialLobbyCodeFromUrl();
+      const stored = await AsyncStorage.getItem(SESSION_KEY);
+
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+
+          setClientId(parsed.clientId || makeClientId());
+          setNickname(parsed.nickname || '');
+          setLobbyCode(inviteCode || parsed.lobbyCode || '');
+        } catch (_) {
+          setClientId(makeClientId());
+          setLobbyCode(inviteCode || '');
+        }
+      } else {
+        setClientId(makeClientId());
+        setLobbyCode(inviteCode || '');
+      }
+
+      setScreen('lobby');
+    }
+
+    boot().catch(() => {
+      setClientId(makeClientId());
+      setLobbyCode('');
+      setScreen('lobby');
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setAuthLoading(false);
+      return undefined;
+    }
+
+    let mounted = true;
+    setAuthLoading(true);
+
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        if (!mounted) return;
+        setAuthUser(data?.session?.user || null);
+      })
+      .finally(() => {
+        if (mounted) setAuthLoading(false);
+      });
+
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      setAuthUser(session?.user || null);
+    });
+
+    return () => {
+      mounted = false;
+      data?.subscription?.unsubscribe?.();
+    };
+  }, []);
+
+  const loadPremiumWallet = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      setPremiumWallet(null);
+      return null;
+    }
+
+    setWalletLoading(true);
+
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+
+      if (!token) {
+        setPremiumWallet(null);
+        return null;
+      }
+
+      const response = await fetch(`${serverUrl}/api/me/wallet`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || payload.ok === false) {
+        throw new Error(payload.message || 'تعذر تحميل رصيد Premium.');
+      }
+
+      setPremiumWallet(payload.wallet || null);
+      return payload.wallet || null;
+    } catch (error) {
+      console.warn('[premium-wallet] failed:', error?.message || error);
+      setPremiumWallet(null);
+      return null;
+    } finally {
+      setWalletLoading(false);
+    }
+  }, [serverUrl]);
+
+  useEffect(() => {
+    if (authUser) {
+      loadPremiumWallet();
+    } else {
+      setPremiumWallet(null);
+      setWalletLoading(false);
+    }
+  }, [authUser, loadPremiumWallet]);
+
+
+  const purchaseTestPremiumPackage = useCallback(async (productId) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('إعدادات Supabase غير موجودة.');
+    }
+
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token || '';
+
+    if (!token) {
+      throw new Error('جلسة الدخول انتهت. سجل دخول مرة ثانية.');
+    }
+
+    setWalletLoading(true);
+
+    try {
+      const response = await fetch(`${serverUrl}/api/premium/test-purchase`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          productId
+        })
+      });
+
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || payload.ok === false) {
+        throw new Error(payload.message || 'تعذر شحن Premium التجريبي.');
+      }
+
+      setPremiumWallet(payload.wallet || null);
+      return payload;
+    } finally {
+      setWalletLoading(false);
+    }
+  }, [serverUrl]);
+
+
+  const signInWithEmail = useCallback(async ({ email, password }) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('إعدادات Supabase غير موجودة في client/.env');
+    }
+
+    setAuthLoading(true);
+
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: String(email || '').trim().toLowerCase(),
+        password: String(password || '')
+      });
+
+      if (authError) throw authError;
+
+      setAuthUser(data?.user || data?.session?.user || null);
+      setTimeout(() => {
+        loadPremiumWallet();
+      }, 0);
+      return data;
+    } finally {
+      setAuthLoading(false);
+    }
+  }, [loadPremiumWallet]);
+
+  const signUpWithEmail = useCallback(async ({ displayName, email, password }) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('إعدادات Supabase غير موجودة في client/.env');
+    }
+
+    setAuthLoading(true);
+
+    try {
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: String(email || '').trim().toLowerCase(),
+        password: String(password || ''),
+        options: {
+          data: {
+            displayName: String(displayName || '').trim()
+          }
+        }
+      });
+
+      if (authError) throw authError;
+
+      setAuthUser(data?.user || data?.session?.user || null);
+      setTimeout(() => {
+        loadPremiumWallet();
+      }, 0);
+      return data;
+    } finally {
+      setAuthLoading(false);
+    }
+  }, [loadPremiumWallet]);
+
+  const signOutAuth = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return;
+
+    setAuthLoading(true);
+
+    try {
+      const { error: authError } = await supabase.auth.signOut();
+      if (authError) throw authError;
+      setAuthUser(null);
+      setPremiumWallet(null);
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  const flushPendingEmit = useCallback((socket) => {
+    const pending = pendingEmitRef.current;
+
+    if (!pending || !socket || !socket.connected) return false;
+
+    pendingEmitRef.current = null;
+    setError('');
+    socket.emit(pending.event, pending.payload);
+
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!clientId) return undefined;
+
+    const socket = io(serverUrl, {
+      transports: ['websocket'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 700
+    });
+
+    socketRef.current = socket;
+
+    socket.on('connect', async () => {
+      setSocketReady(true);
+
+      const flushed = flushPendingEmit(socket);
+      if (flushed) return;
+
+      try {
+        const stored = await AsyncStorage.getItem(SESSION_KEY);
+        if (!stored) return;
+
+        const parsed = JSON.parse(stored);
+
+        if (parsed?.clientId && parsed?.lobbyCode) {
+          socket.emit(SOCKET_EVENTS.RECONNECT_PLAYER, {
+            clientId: parsed.clientId,
+            lobbyCode: parsed.lobbyCode,
+            nickname: parsed.nickname || ''
+          });
+        }
+      } catch (_) {}
+    });
+
+    socket.on('disconnect', () => {
+      setSocketReady(false);
+    });
+
+    const handleState = (state) => {
+      if (leavingRef.current) return;
+
+      setGame(state);
+      setLobbyCode(state.lobbyCode);
+
+      const me = state.players.find((player) => player.clientId === clientId);
+      const nextNickname = me?.nickname || nicknameRef.current || '';
+
+      if (nextNickname) {
+        setNickname(nextNickname);
+      }
+
+      saveSession({
+        clientId,
+        nickname: nextNickname,
+        lobbyCode: state.lobbyCode
+      });
+
+      if (state.gameType === GAME_TYPES.HINT) {
+        if (state.status === GAME_STATUS.PLAYING || state.status === GAME_STATUS.FINISHED) {
+          setScreen('hintGame');
+        } else {
+          setScreen('hintSetup');
+        }
+        return;
+      }
+
+      if (state.status === GAME_STATUS.PLAYING || state.status === GAME_STATUS.FINISHED) {
+        setScreen('game');
+      } else {
+        setScreen('role');
+      }
+    };
+
+    socket.on(SOCKET_EVENTS.ROOM_CREATED, handleState);
+    socket.on(SOCKET_EVENTS.JOINED_ROOM, handleState);
+    socket.on(SOCKET_EVENTS.STATE_UPDATE, handleState);
+    socket.on(SOCKET_EVENTS.GAME_OVER, handleState);
+
+    socket.on(SOCKET_EVENTS.ERROR_MESSAGE, ({ message }) => {
+      pendingEmitRef.current = null;
+      setError(message);
+      Alert.alert('تنبيه', message);
+    });
+
+    return () => {
+      pendingEmitRef.current = null;
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [clientId, flushPendingEmit, serverUrl]);
+
+  const emit = useCallback((event, payload, options = {}) => {
+    const shouldQueue = options.queue === true;
+    const socket = socketRef.current;
+
+    if (socket && socket.connected) {
+      setError('');
+      socket.emit(event, payload);
+      return true;
+    }
+
+    if (shouldQueue) {
+      pendingEmitRef.current = { event, payload };
+      setError('');
+      return true;
+    }
+
+    Alert.alert('غير متصل', 'تأكد أن السيرفر يعمل ثم حاول مرة أخرى.');
+    return false;
+  }, []);
+
+  const createRoom = (name, gameType = GAME_TYPES.CODENAMES) => {
+    const cleanName = String(name || '').trim();
+
+    if (!cleanName || !clientId) return;
+
+    leavingRef.current = false;
+
+    nicknameRef.current = cleanName;
+    lobbyCodeRef.current = '';
+
+    setNickname(cleanName);
+    setLobbyCode('');
+
+    saveSession({
+      clientId,
+      nickname: cleanName,
+      lobbyCode: ''
+    });
+
+    emit(
+      SOCKET_EVENTS.CREATE_ROOM,
+      {
+        nickname: cleanName,
+        clientId,
+        gameType
+      },
+      { queue: true }
+    );
+  };
+
+  const joinRoom = (name, code) => {
+    const cleanName = String(name || '').trim();
+    const cleanCode = String(code || '').trim().toUpperCase();
+
+    if (!cleanName || !clientId || cleanCode.length !== 6) return;
+
+    leavingRef.current = false;
+
+    nicknameRef.current = cleanName;
+    lobbyCodeRef.current = cleanCode;
+
+    setNickname(cleanName);
+    setLobbyCode(cleanCode);
+
+    saveSession({
+      clientId,
+      nickname: cleanName,
+      lobbyCode: cleanCode
+    });
+
+    emit(
+      SOCKET_EVENTS.JOIN_ROOM,
+      {
+        nickname: cleanName,
+        lobbyCode: cleanCode,
+        clientId
+      },
+      { queue: true }
+    );
+  };
+
+  const chooseRole = (role, team) => {
+    emit(SOCKET_EVENTS.CHOOSE_ROLE, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId,
+      role,
+      team
+    });
+  };
+
+  const renameTeam = (team, name) => {
+    emit(SOCKET_EVENTS.RENAME_TEAM, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId,
+      team,
+      name
+    });
+  };
+
+  const selectWordPack = (wordPack) => {
+    const codeToUse = game?.lobbyCode || lobbyCodeRef.current || lobbyCode;
+
+    if (!codeToUse || !clientId) return;
+
+    emit('select_word_pack', {
+      lobbyCode: codeToUse,
+      clientId,
+      wordPack
+    });
+  };
+
+  const startGame = () => {
+    emit(SOCKET_EVENTS.START_GAME, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId
+    });
+  };
+
+  const startHintGame = async ({
+    gameName,
+    redTeamName,
+    blueTeamName,
+    selectedCategories,
+    selectedCategoryIds,
+    contentTier = 'FREE'
+  } = {}) => {
+    const pickedCategories =
+      Array.isArray(selectedCategories) && selectedCategories.length
+        ? selectedCategories
+        : Array.isArray(selectedCategoryIds)
+          ? selectedCategoryIds
+          : [];
+
+    const requestedTier = String(contentTier || 'FREE').trim().toUpperCase() === 'PREMIUM'
+      ? 'PREMIUM'
+      : 'FREE';
+
+    let authToken = '';
+
+    if (requestedTier === 'PREMIUM') {
+      if (!authUser) {
+        Alert.alert('Premium', 'سجل دخول أولاً لاستخدام ألعاب Premium.');
+        return;
+      }
+
+      if (Number(premiumWallet?.premiumGameCredits || 0) <= 0) {
+        Alert.alert('Premium', 'رصيدك صفر ألعاب Premium. اشحن رصيدك أولاً.');
+        return;
+      }
+
+      if (!isSupabaseConfigured || !supabase) {
+        Alert.alert('Premium', 'إعدادات Supabase غير موجودة.');
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      authToken = data?.session?.access_token || '';
+
+      if (!authToken) {
+        Alert.alert('Premium', 'جلسة الدخول انتهت. سجل دخول مرة ثانية.');
+        return;
+      }
+    }
+
+    emit(SOCKET_EVENTS.START_HINT_GAME, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId,
+      gameName,
+      redTeamName,
+      blueTeamName,
+      selectedCategories: pickedCategories,
+      selectedCategoryIds: pickedCategories,
+      contentTier: requestedTier,
+      authToken
+    });
+
+    if (requestedTier === 'PREMIUM') {
+      setTimeout(() => {
+        loadPremiumWallet();
+      }, 1200);
+    }
+  };
+
+  const selectHintCategory = (category, slotTeam, points) => {
+    const payload =
+      typeof category === 'object' && category !== null
+        ? category
+        : { category, slotTeam, points };
+
+    emit(SOCKET_EVENTS.SELECT_HINT_CATEGORY, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId,
+      ...payload
+    });
+  };
+
+  const showNextHint = () => {
+    emit(SOCKET_EVENTS.SHOW_NEXT_HINT, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId
+    });
+  };
+
+  const revealHintAnswer = () => {
+    emit(SOCKET_EVENTS.REVEAL_HINT_ANSWER, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId
+    });
+  };
+
+  const resetHintTimer = () => {
+    emit('reset_hint_timer', {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId
+    });
+  };
+
+  const awardHintPoints = ({ points, team, reverseOutcome, steal }) => {
+    emit(SOCKET_EVENTS.AWARD_HINT_POINTS, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId,
+      points,
+      team,
+      reverseOutcome,
+      steal
+    });
+  };
+
+  const endHintGame = () => {
+    emit(SOCKET_EVENTS.FINISH_HINT_GAME || SOCKET_EVENTS.END_HINT_GAME || 'finish_hint_game', {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId
+    });
+  };
+
+  const sendClue = (clue) => {
+    emit(SOCKET_EVENTS.SEND_CLUE, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId,
+      clue
+    });
+  };
+
+  const selectCard = (wordId) => {
+    emit(SOCKET_EVENTS.SELECT_CARD, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId,
+      wordId
+    });
+  };
+
+  const endTurn = () => {
+    emit(SOCKET_EVENTS.END_TURN, {
+      lobbyCode: lobbyCodeRef.current || lobbyCode,
+      clientId
+    });
+  };
+
+  const claimSelector = () => {
+    const codeToUse = game?.lobbyCode || lobbyCodeRef.current || lobbyCode;
+
+    if (!codeToUse || !clientId) return;
+
+    emit('claim_selector', {
+      lobbyCode: codeToUse,
+      clientId
+    });
+  };
+
+  const restartGame = () => {
+    const codeToRestart = game?.lobbyCode || lobbyCodeRef.current || lobbyCode;
+
+    if (!codeToRestart || !clientId) return;
+
+    emit('restart_game', {
+      lobbyCode: codeToRestart,
+      clientId
+    });
+  };
+
+  const leaveToLobby = async () => {
+    const codeToLeave = game?.lobbyCode || lobbyCodeRef.current || lobbyCode;
+
+    leavingRef.current = true;
+    pendingEmitRef.current = null;
+
+    await leaveVoiceSession();
+
+    if (codeToLeave) {
+      emit(SOCKET_EVENTS.LEAVE_ROOM, {
+        lobbyCode: codeToLeave,
+        clientId
+      });
+    }
+
+    await AsyncStorage.removeItem(SESSION_KEY);
+
+    nicknameRef.current = '';
+    lobbyCodeRef.current = '';
+
+    setGame(null);
+    setLobbyCode('');
+    setNickname('');
+    setError('');
+    setScreen('lobby');
+
+    setTimeout(() => {
+      leavingRef.current = false;
+    }, 500);
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ExpoStatusBar style="light" />
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
+
+      <View style={styles.appShell}>
+        {screen === 'lobby' && (
+          <LobbyScreen
+            defaultNickname={nickname || getAuthDisplayName(authUser)}
+            defaultCode={lobbyCode}
+            serverUrl={serverUrl}
+            socketReady={socketReady}
+            error={error}
+            authUser={authUser}
+            authLoading={authLoading}
+            premiumWallet={premiumWallet}
+            walletLoading={walletLoading}
+            isAuthConfigured={isSupabaseConfigured}
+            onRefreshPremiumWallet={loadPremiumWallet}
+            onPremiumTestPurchase={purchaseTestPremiumPackage}
+            onAuthSignIn={signInWithEmail}
+            onAuthSignUp={signUpWithEmail}
+            onAuthSignOut={signOutAuth}
+            onCreateRoom={createRoom}
+            onJoinRoom={joinRoom}
+          />
+        )}
+
+        {screen === 'hintSetup' && game && (
+          <HintSetupScreen
+            game={game}
+            authUser={authUser}
+            premiumWallet={premiumWallet}
+            walletLoading={walletLoading}
+            onRefreshPremiumWallet={loadPremiumWallet}
+            onStartHintGame={startHintGame}
+            onLeave={leaveToLobby}
+          />
+        )}
+
+        {screen === 'hintGame' && game && (
+          <HintGameScreen
+            game={game}
+            onSelectHintCategory={selectHintCategory}
+            onShowNextHint={showNextHint}
+            onRevealHintAnswer={revealHintAnswer}
+            onAwardHintPoints={awardHintPoints}
+            onResetHintTimer={resetHintTimer}
+            onEndHintGame={endHintGame}
+            onRestartGame={restartGame}
+            onLeave={leaveToLobby}
+          />
+        )}
+
+        {screen === 'role' && game && (
+          <RoleSelectionScreen
+            game={game}
+            currentPlayer={currentPlayer}
+            onChooseRole={chooseRole}
+            onSelectWordPack={selectWordPack}
+            onRenameTeam={renameTeam}
+            onStartGame={startGame}
+            onLeave={leaveToLobby}
+          />
+        )}
+
+        {screen === 'game' && game && (
+          <GameScreen
+            game={game}
+            currentPlayer={currentPlayer}
+            onSendClue={sendClue}
+            onSelectCard={selectCard}
+            onEndTurn={endTurn}
+            onClaimSelector={claimSelector}
+            onRestartGame={restartGame}
+            onLeave={leaveToLobby}
+          />
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0
+  },
+
+  appShell: {
+    flex: 1,
+    backgroundColor: COLORS.background
+  }
+});

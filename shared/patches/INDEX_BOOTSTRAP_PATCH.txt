@@ -1,0 +1,29 @@
+تعديل server/src/index.js لتحميل الداتا مرة واحدة فقط
+
+أضف فوق:
+const { safeLoadContentCache } = require('./data/contentCache');
+
+ثم عند تشغيل السيرفر، بدل server.listen/httpServer.listen المباشر بـ bootstrap:
+
+async function bootstrap() {
+  const stats = await safeLoadContentCache();
+  console.log('[content-cache] loaded', stats);
+
+  // اختياري: تحديث كل 30 دقيقة. احذفه إذا بدك أقل طلبات ممكنة.
+  setInterval(() => {
+    safeLoadContentCache()
+      .then((nextStats) => console.log('[content-cache] refreshed', nextStats))
+      .catch((error) => console.warn('[content-cache] refresh failed', error.message));
+  }, 30 * 60 * 1000);
+
+  server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+bootstrap().catch((error) => {
+  console.error('Failed to start server:', error);
+  process.exit(1);
+});
+
+إذا اسم متغير السيرفر عندك httpServer، استخدم httpServer.listen بدل server.listen.

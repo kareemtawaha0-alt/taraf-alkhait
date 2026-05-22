@@ -1,0 +1,7 @@
+id,categoryId,challengeType,question,prompt,text,title,answer,hint1,hint2,hint3,hint4,hint5,hint6,promptItems,qrItems,privateText,questionImageUrl,answerImageUrl,fixedPoints,tier,difficulty,isActive
+who_am_i_0100,WHO_AM_I,CLASSIC_HINT,,,,,نيمار,برازيلي,لعب في برشلونة,لعب في باريس,لعب في الهلال,,,,,,,FREE,EASY,true
+football_player_0100,FOOTBALL_PLAYER,CLASSIC_HINT,,,,,محمد صلاح,مصري,لعب في ليفربول,يلقب بالملك المصري,يلعب جناح,,,,,,,FREE,EASY,true
+emoji_0100,EMOJI,EMOJI,,,,,دب قطبي,فكروا بالرموز,حيوان,له علاقة بالبرد,يعيش في القطب,,,"🧊|🐻",,,,,FREE,EASY,true
+general_0100,GENERAL_QUESTIONS,GENERAL_QUESTIONS,ما عاصمة الأردن؟,,,,عمّان,مدينة عربية,في بلاد الشام,تبدأ بحرف ع,عاصمة الأردن,,,,,,,FREE,EASY,true
+word_by_word_0100,WORD_BY_WORD,WORD_BY_WORD,,,,,لوكا مودريتش,كرواتي,لعب لريال مدريد,لاعب وسط,فاز بالكرة الذهبية,,,,,,30,FREE,MEDIUM,true
+reverse_0100,REVERSE,REVERSE,ما عاصمة مصر؟,,,,القاهرة,السؤال للخصم,مدينة عربية,على النيل,عاصمة مصر,,,,,,20,FREE,EASY,true

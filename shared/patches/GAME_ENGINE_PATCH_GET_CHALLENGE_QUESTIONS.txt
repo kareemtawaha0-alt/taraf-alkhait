@@ -1,0 +1,21 @@
+تعديل صغير داخل server/src/services/gameEngine.js
+
+ابحث عن:
+
+function getChallengeQuestions(category) {
+  return HINT_CHALLENGE_QUESTIONS[category] || [];
+}
+
+واستبدلها بـ:
+
+function getChallengeQuestions(category) {
+  const dbQuestions = getQuestionsForCategory(category);
+
+  if (dbQuestions.length) {
+    return dbQuestions;
+  }
+
+  return HINT_CHALLENGE_QUESTIONS[category] || [];
+}
+
+هيك تحديات هنت تسحب من الداتابيس إذا موجودة، وتظل ترجع للبيانات القديمة لو الداتابيس ناقصة.

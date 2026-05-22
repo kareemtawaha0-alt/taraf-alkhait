@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ContentTier {
+  FREE
+  PREMIUM
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model WordPack {
+  id          String      @id
+  slug        String      @unique
+  title       String
+  shortTitle  String?
+  description String?
+  icon        String?
+  imageUrl    String?
+  tier        ContentTier @default(FREE)
+  isActive    Boolean     @default(true)
+  sortOrder   Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  words       Word[]
+
+  @@index([isActive, tier, sortOrder])
+}
+
+model Word {
+  id             String      @id @default(cuid())
+  packId         String
+  text           String
+  normalizedText String
+  difficulty     Difficulty  @default(MEDIUM)
+  tier           ContentTier @default(FREE)
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  pack           WordPack    @relation(fields: [packId], references: [id], onDelete: Cascade)
+
+  @@unique([packId, normalizedText])
+  @@index([packId, isActive, tier])
+}
+
+model HintCategory {
+  id            String      @id
+  slug          String      @unique
+  title         String
+  subtitle      String?
+  challengeType String
+  icon          String?
+  badge         String?
+  accent        String?
+  soft          String?
+  imageKey      String?
+  imageUrl      String?
+  howToPlay     Json?
+  fixedPoints   Int?
+  pointsMode    String      @default("BOARD")
+  tier          ContentTier @default(FREE)
+  comingSoon    Boolean     @default(false)
+  isActive      Boolean     @default(true)
+  sortOrder     Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  questions     HintQuestion[]
+
+  @@index([isActive, tier, comingSoon, sortOrder])
+}
+
+model HintQuestion {
+  id               String       @id
+  categoryId       String
+  challengeType    String
+  question         String?
+  prompt           String?
+  text             String?
+  title            String?
+  questionImageUrl String?
+  answer           String
+  answerImageUrl   String?
+  hints            Json?
+  promptItems      Json?
+  qrItems          Json?
+  privateText      String?
+  fixedPoints      Int?
+  difficulty       Difficulty   @default(MEDIUM)
+  tier             ContentTier  @default(FREE)
+  isActive         Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  category         HintCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([categoryId, isActive, tier])
+  @@index([challengeType, isActive, tier])
+}
+
+model ContentPack {
+  id          String      @id
+  slug        String      @unique
+  title       String
+  description String?
+  tier        ContentTier @default(PREMIUM)
+  priceKey    String?
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  entitlements Entitlement[]
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String?  @unique
+  displayName String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  premiumWallet PremiumWallet?
+  entitlements   Entitlement[]
+  purchases      Purchase[]
+  gameResults    GameResult[]
+}
+
+model PremiumWallet {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  premiumGameCredits    Int      @default(0)
+  totalPurchasedCredits Int      @default(0)
+  totalConsumedCredits  Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([premiumGameCredits])
+}
+
+model UsedPremiumQuestion {
+  id         String   @id @default(cuid())
+  userId     String
+  questionId String
+  categoryId String
+  gameId     String?
+  lobbyCode  String?
+  usedAt     DateTime @default(now())
+
+  @@unique([userId, questionId])
+  @@index([userId, categoryId, usedAt])
+  @@index([questionId])
+}
+
+
+model Entitlement {
+  id            String       @id @default(cuid())
+  userId        String
+  contentPackId String?
+  type          String
+  startsAt      DateTime     @default(now())
+  expiresAt     DateTime?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contentPack   ContentPack? @relation(fields: [contentPackId], references: [id])
+
+  @@index([userId, isActive, expiresAt])
+}
+
+model Purchase {
+  id            String   @id @default(cuid())
+  userId        String?
+  platform      String
+  productId     String
+  transactionId String?  @unique
+  status        String
+  rawPayload    Json?
+  purchasedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([platform, productId, status])
+}
+
+model GameResult {
+  id          String   @id @default(cuid())
+  userId      String?
+  lobbyCode   String?
+  gameType    String
+  gameName    String?
+  winner      String?
+  redScore    Int?
+  blueScore   Int?
+  durationSec Int?
+  createdAt   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([gameType, createdAt])
+}

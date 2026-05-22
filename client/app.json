@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "AL-MOKHBER",
+    "slug": "al-mokhber",
+    "version": "1.0.0",
+    "orientation": "landscape",
+    "userInterfaceStyle": "dark",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#050505"
+      },
+      "package": "com.anonymous.almokhber"
+    },
+    "extra": {
+      "rtl": true
+    }
+  }
+}
