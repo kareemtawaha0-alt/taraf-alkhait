@@ -39,7 +39,8 @@ async function saveSession(nextSession) {
       JSON.stringify({
         clientId: nextSession.clientId,
         nickname: nextSession.nickname || '',
-        lobbyCode: nextSession.lobbyCode || ''
+        lobbyCode: nextSession.lobbyCode || '',
+        isDisplayMode: nextSession.isDisplayMode === true
       })
     );
   } catch (_) {}
@@ -61,6 +62,7 @@ export default function App() {
   const [lobbyCode, setLobbyCode] = useState('');
   const [game, setGame] = useState(null);
   const [error, setError] = useState('');
+  const [isDisplayMode, setIsDisplayMode] = useState(false);
   const [authUser, setAuthUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [premiumWallet, setPremiumWallet] = useState(null);
@@ -91,6 +93,7 @@ export default function App() {
           setClientId(parsed.clientId || makeClientId());
           setNickname(parsed.nickname || '');
           setLobbyCode(inviteCode || parsed.lobbyCode || '');
+          setIsDisplayMode(inviteCode ? false : parsed.isDisplayMode === true);
         } catch (_) {
           setClientId(makeClientId());
           setLobbyCode(inviteCode || '');
@@ -340,7 +343,9 @@ export default function App() {
           socket.emit(SOCKET_EVENTS.RECONNECT_PLAYER, {
             clientId: parsed.clientId,
             lobbyCode: parsed.lobbyCode,
-            nickname: parsed.nickname || ''
+            nickname: parsed.isDisplayMode ? 'شاشة عرض' : parsed.nickname || '',
+            isDisplayMode: parsed.isDisplayMode === true,
+            displayOnly: parsed.isDisplayMode === true
           });
         }
       } catch (_) {}
@@ -366,7 +371,8 @@ export default function App() {
       saveSession({
         clientId,
         nickname: nextNickname,
-        lobbyCode: state.lobbyCode
+        lobbyCode: state.lobbyCode,
+        isDisplayMode
       });
 
       if (state.gameType === GAME_TYPES.HINT) {
@@ -429,6 +435,7 @@ export default function App() {
     if (!cleanName || !clientId) return;
 
     leavingRef.current = false;
+    setIsDisplayMode(false);
 
     nicknameRef.current = cleanName;
     lobbyCodeRef.current = '';
@@ -439,7 +446,8 @@ export default function App() {
     saveSession({
       clientId,
       nickname: cleanName,
-      lobbyCode: ''
+      lobbyCode: '',
+      isDisplayMode: false
     });
 
     emit(
@@ -460,6 +468,7 @@ export default function App() {
     if (!cleanName || !clientId || cleanCode.length !== 6) return;
 
     leavingRef.current = false;
+    setIsDisplayMode(false);
 
     nicknameRef.current = cleanName;
     lobbyCodeRef.current = cleanCode;
@@ -470,7 +479,8 @@ export default function App() {
     saveSession({
       clientId,
       nickname: cleanName,
-      lobbyCode: cleanCode
+      lobbyCode: cleanCode,
+      isDisplayMode: false
     });
 
     emit(
@@ -479,6 +489,42 @@ export default function App() {
         nickname: cleanName,
         lobbyCode: cleanCode,
         clientId
+      },
+      { queue: true }
+    );
+  };
+
+  const joinDisplayRoom = (code) => {
+    const cleanCode = String(code || '').trim().toUpperCase();
+
+    if (!clientId || cleanCode.length !== 6) return;
+
+    const displayName = 'شاشة عرض';
+
+    leavingRef.current = false;
+    setIsDisplayMode(true);
+
+    nicknameRef.current = displayName;
+    lobbyCodeRef.current = cleanCode;
+
+    setNickname(displayName);
+    setLobbyCode(cleanCode);
+
+    saveSession({
+      clientId,
+      nickname: displayName,
+      lobbyCode: cleanCode,
+      isDisplayMode: true
+    });
+
+    emit(
+      SOCKET_EVENTS.JOIN_ROOM,
+      {
+        nickname: displayName,
+        lobbyCode: cleanCode,
+        clientId,
+        isDisplayMode: true,
+        displayOnly: true
       },
       { queue: true }
     );
@@ -706,6 +752,7 @@ export default function App() {
     setGame(null);
     setLobbyCode('');
     setNickname('');
+    setIsDisplayMode(false);
     setError('');
     setScreen('lobby');
 
@@ -739,12 +786,14 @@ export default function App() {
             onAuthSignOut={signOutAuth}
             onCreateRoom={createRoom}
             onJoinRoom={joinRoom}
+            onJoinDisplayRoom={joinDisplayRoom}
           />
         )}
 
         {screen === 'hintSetup' && game && (
           <HintSetupScreen
             game={game}
+            isDisplayMode={isDisplayMode}
             authUser={authUser}
             premiumWallet={premiumWallet}
             walletLoading={walletLoading}
@@ -757,6 +806,7 @@ export default function App() {
         {screen === 'hintGame' && game && (
           <HintGameScreen
             game={game}
+            isDisplayMode={isDisplayMode}
             onSelectHintCategory={selectHintCategory}
             onShowNextHint={showNextHint}
             onRevealHintAnswer={revealHintAnswer}
@@ -772,6 +822,7 @@ export default function App() {
           <RoleSelectionScreen
             game={game}
             currentPlayer={currentPlayer}
+            isDisplayMode={isDisplayMode}
             onChooseRole={chooseRole}
             onSelectWordPack={selectWordPack}
             onRenameTeam={renameTeam}
@@ -784,6 +835,7 @@ export default function App() {
           <GameScreen
             game={game}
             currentPlayer={currentPlayer}
+            isDisplayMode={isDisplayMode}
             onSendClue={sendClue}
             onSelectCard={selectCard}
             onEndTurn={endTurn}
