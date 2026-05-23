@@ -40,70 +40,6 @@ const DEFAULT_PUBLIC_APP_URL = String(
 ).replace(/\/$/, '');
 
 
-function resolveImageUri(source) {
-  try {
-    const resolved = Image.resolveAssetSource?.(source);
-    return resolved?.uri || null;
-  } catch (error) {
-    return null;
-  }
-}
-
-function preloadImageSource(source) {
-  const uri = resolveImageUri(source);
-
-  if (!uri || !Image.prefetch) return Promise.resolve(false);
-
-  return Image.prefetch(uri).catch(() => false);
-}
-
-function preloadImageBatch(sources = [], options = {}) {
-  const immediate = Number(options.immediate || 10);
-  const delay = Number(options.delay || 35);
-  const uniqueSources = [];
-  const seen = new Set();
-  const timers = [];
-
-  sources.filter(Boolean).forEach((source) => {
-    const uri = resolveImageUri(source);
-    if (!uri || seen.has(uri)) return;
-
-    seen.add(uri);
-    uniqueSources.push(source);
-  });
-
-  const run = () => {
-    uniqueSources.slice(0, immediate).forEach(preloadImageSource);
-
-    uniqueSources.slice(immediate).forEach((source, index) => {
-      const timer = setTimeout(() => {
-        preloadImageSource(source);
-      }, delay * (index + 1));
-
-      timers.push(timer);
-    });
-  };
-
-  let frameOrTimer = null;
-
-  if (typeof requestAnimationFrame === 'function') {
-    frameOrTimer = requestAnimationFrame(run);
-  } else {
-    frameOrTimer = setTimeout(run, 0);
-    timers.push(frameOrTimer);
-  }
-
-  return () => {
-    if (typeof cancelAnimationFrame === 'function' && frameOrTimer !== null) {
-      cancelAnimationFrame(frameOrTimer);
-    }
-
-    timers.forEach(clearTimeout);
-  };
-}
-
-
-
 const PREMIUM_PACKAGES = [
   {
     id: 'premium_1',
@@ -201,7 +137,7 @@ function SetupTopBar({ lobbyCode, onShare, onHowToPlay, onContact }) {
       </View>
 
       <View style={styles.topBarLogoShell}>
-        <Image source={TOP_BAR_LOGO} style={styles.topBarLogo} resizeMode="contain" fadeDuration={0} />
+        <Image source={TOP_BAR_LOGO} style={styles.topBarLogo} resizeMode="contain" />
       </View>
     </View>
   );
@@ -282,30 +218,12 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
         {isShare && (
           <View style={styles.topPopupValueBox}>
             <Text style={styles.topPopupValueLabel}>كود الروم</Text>
-            <Text
-              selectable
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.72}
-              style={styles.topPopupCode}
-            >
-              {code || '------'}
-            </Text>
+            <Text selectable style={styles.topPopupCode}>{code || '------'}</Text>
 
             {!!link && (
               <>
                 <Text style={styles.topPopupValueLabel}>الرابط</Text>
-                <Text
-                  selectable
-                  numberOfLines={2}
-                  ellipsizeMode="middle"
-                  style={styles.topPopupLink}
-                >
-                  {link}
-                </Text>
-                <Text style={styles.topPopupHint}>
-                  الرابط طويل، زر مشاركة / نسخ يعطيك الرابط كامل.
-                </Text>
+                <Text selectable style={styles.topPopupLink}>{link}</Text>
               </>
             )}
 
@@ -712,7 +630,7 @@ function CategorySelectCard({ category, selected, disabled, index, onPress, onIn
       ]}
     >
       {imageSource ? (
-        <Image source={imageSource} style={styles.categoryImage} resizeMode="cover" fadeDuration={0} />
+        <Image source={imageSource} style={styles.categoryImage} resizeMode="cover" />
       ) : (
         <View style={styles.categoryFallback}>
           <MaterialCommunityIcons
@@ -905,6 +823,57 @@ function PremiumStoreModal({
   );
 }
 
+
+function getAuthDisplayName(user) {
+  return (
+    user?.user_metadata?.displayName ||
+    user?.user_metadata?.fullName ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')?.[0] ||
+    ''
+  );
+}
+
+function AccountMiniCard({ authUser, premiumCredits, walletLoading, onRefreshPremiumWallet }) {
+  const displayName = getAuthDisplayName(authUser);
+
+  return (
+    <View style={styles.accountMiniCard}>
+      <View style={styles.accountAvatar}>
+        <MaterialCommunityIcons
+          name={authUser ? 'account-check-outline' : 'account-outline'}
+          size={20}
+          color={authUser ? NAVY : ORANGE_LIGHT}
+        />
+      </View>
+
+      <View style={styles.accountMiniTextBlock}>
+        <Text style={styles.accountMiniTitle}>
+          {authUser ? `الحساب: ${displayName || 'مستخدم'}` : 'غير مسجل دخول'}
+        </Text>
+        <Text style={styles.accountMiniSubtitle}>
+          {authUser
+            ? walletLoading
+              ? 'جاري تحديث رصيد Premium...'
+              : `رصيد Premium: ${Number(premiumCredits || 0)}`
+            : 'سجل دخول من اللوبي حتى تستخدم Premium.'}
+        </Text>
+      </View>
+
+      {authUser && (
+        <Pressable
+          onPress={onRefreshPremiumWallet}
+          disabled={walletLoading}
+          style={({ pressed }) => [styles.accountRefreshButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.accountRefreshText}>{walletLoading ? '...' : 'تحديث'}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+
 export default function HintSetupScreen({
   game,
   authUser = null,
@@ -958,17 +927,6 @@ export default function HintSetupScreen({
     return allCategories.filter((category) => !category.comingSoon);
   }, [allCategories]);
 
-  useEffect(() => {
-    const categoryImages = allCategories
-      .map((category) => getCategoryImage(category))
-      .filter(Boolean);
-
-    return preloadImageBatch([TOP_BAR_LOGO, ...categoryImages], {
-      immediate: 14,
-      delay: 28
-    });
-  }, [allCategories]);
-
   const [gameName, setGameName] = useState('');
   const [redTeamName, setRedTeamName] = useState('');
   const [blueTeamName, setBlueTeamName] = useState('');
@@ -982,7 +940,6 @@ export default function HintSetupScreen({
   const [shareInfo, setShareInfo] = useState(null);
   const [showContactInfo, setShowContactInfo] = useState(false);
   const [topPopup, setTopPopup] = useState(null);
-  const [startingHintGame, setStartingHintGame] = useState(false);
 
   const premiumCredits = Number(premiumWallet?.premiumGameCredits || 0);
   const premiumUnavailableReason = contentTier === 'PREMIUM'
@@ -1061,16 +1018,20 @@ export default function HintSetupScreen({
   };
 
   const selectPremiumTier = () => {
-    setContentTier('PREMIUM');
-
     if (!authUser) {
-      requestPremiumLogin();
+      setShowPremiumStore(false);
+      setPendingPremiumAfterLogin(true);
+      setShowAuthModal(true);
       return;
     }
 
     if (premiumCredits <= 0) {
+      setContentTier('PREMIUM');
       setShowPremiumStore(true);
+      return;
     }
+
+    setContentTier('PREMIUM');
   };
 
 
@@ -1136,6 +1097,14 @@ export default function HintSetupScreen({
               <Text style={styles.modePillText}>تجهيز لوحة التحديات</Text>
             </View>
           </View>
+
+          <AccountMiniCard
+            authUser={authUser}
+            premiumCredits={premiumCredits}
+            walletLoading={walletLoading}
+            onRefreshPremiumWallet={onRefreshPremiumWallet}
+          />
+
           <View style={styles.heroCard}>
             <View style={styles.heroTopRow}>
               <View style={styles.heroIcon}>
@@ -1328,30 +1297,23 @@ export default function HintSetupScreen({
             <View style={styles.bottomRow}>
               <View style={styles.bottomItem}>
                 <AppButton
-                  title={startingHintGame ? 'جاري تجهيز اللعبة...' : 'ابدأ اللعبة'}
+                  title="ابدأ اللعبة"
                   variant="navy"
-                  disabled={!canStart || startingHintGame}
-                  onPress={async () => {
+                  disabled={!canStart}
+                  onPress={() => {
                     if (premiumUnavailableReason) {
                       Alert.alert('Premium', premiumUnavailableReason);
                       return;
                     }
 
-                    setStartingHintGame(true);
-
-                    try {
-                      await Promise.resolve(onStartHintGame({
-                        gameName,
-                        redTeamName,
-                        blueTeamName,
-                        selectedCategories,
-                        selectedCategoryIds: selectedCategories,
-                        contentTier
-                      }));
-                    } catch (error) {
-                      setStartingHintGame(false);
-                      throw error;
-                    }
+                    onStartHintGame({
+                      gameName,
+                      redTeamName,
+                      blueTeamName,
+                      selectedCategories,
+                      selectedCategoryIds: selectedCategories,
+                      contentTier
+                    });
                   }}
                 />
               </View>
@@ -1533,6 +1495,76 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     writingDirection: 'rtl'
   },
+  accountMiniCard: {
+    minHeight: 58,
+    borderRadius: 20,
+    borderWidth: 1.25,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: NAVY,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10,
+    shadowColor: '#07142E',
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4
+  },
+
+  accountAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 999,
+    backgroundColor: CREAM,
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  accountMiniTextBlock: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-end'
+  },
+
+  accountMiniTitle: {
+    color: WHITE,
+    fontSize: 13,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  accountMiniSubtitle: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 11,
+    fontWeight: '800',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    marginTop: 2
+  },
+
+  accountRefreshButton: {
+    minHeight: 28,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,138,31,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.35)',
+    paddingHorizontal: 11,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  accountRefreshText: {
+    color: ORANGE_LIGHT,
+    fontSize: 10,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
   heroCard: {
     width: '100%',
     borderRadius: 26,
@@ -2399,16 +2431,15 @@ const styles = StyleSheet.create({
 
   topPopupCard: {
     width: '100%',
-    maxWidth: 390,
-    maxHeight: '84%',
-    borderRadius: 24,
+    maxWidth: 450,
+    maxHeight: '88%',
+    borderRadius: 30,
     borderWidth: 1.3,
     borderColor: 'rgba(255,255,255,0.20)',
     backgroundColor: NAVY,
-    padding: 14,
+    padding: 18,
     alignItems: 'center',
-    gap: 7,
-    overflow: 'hidden',
+    gap: 10,
     shadowColor: '#000',
     shadowOpacity: 0.32,
     shadowRadius: 22,
@@ -2428,40 +2459,30 @@ const styles = StyleSheet.create({
 
   topPopupTitle: {
     color: WHITE,
-    fontSize: 19,
-    lineHeight: 23,
+    fontSize: 24,
     fontWeight: '900',
     textAlign: 'center',
-    writingDirection: 'rtl',
-    includeFontPadding: false,
-    marginTop: 0,
-    marginBottom: -1
+    writingDirection: 'rtl'
   },
 
   topPopupSubtitle: {
-    color: 'rgba(255,255,255,0.72)',
-    fontSize: 12,
-    lineHeight: 16,
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 13,
     fontWeight: '800',
     textAlign: 'center',
     writingDirection: 'rtl',
-    includeFontPadding: false,
-    marginBottom: 1
+    lineHeight: 20
   },
 
   topPopupValueBox: {
     width: '100%',
-    maxHeight: 168,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(255,138,31,0.30)',
     backgroundColor: 'rgba(255,138,31,0.10)',
-    paddingVertical: 10,
-    paddingHorizontal: 11,
-    gap: 5,
-    alignItems: 'center',
-    overflow: 'hidden',
-    flexShrink: 1
+    padding: 13,
+    gap: 6,
+    alignItems: 'center'
   },
 
   topPopupValueLabel: {
@@ -2473,37 +2494,30 @@ const styles = StyleSheet.create({
   },
 
   topPopupCode: {
-    width: '100%',
-    maxWidth: 310,
     color: WHITE,
-    fontSize: 23,
-    lineHeight: 29,
+    fontSize: 28,
     fontWeight: '900',
     fontFamily: 'monospace',
-    letterSpacing: 0.4,
-    textAlign: 'center',
-    includeFontPadding: false
+    letterSpacing: 1.2,
+    textAlign: 'center'
   },
 
   topPopupLink: {
-    width: '100%',
-    maxWidth: 330,
     color: WHITE,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '900',
     textAlign: 'center',
     writingDirection: 'ltr',
-    lineHeight: 15,
-    flexShrink: 1
+    lineHeight: 20
   },
 
   topPopupHint: {
     color: 'rgba(255,255,255,0.62)',
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
     textAlign: 'center',
     writingDirection: 'rtl',
-    lineHeight: 14
+    lineHeight: 17
   },
 
   topPopupRulesScroll: {
@@ -2559,25 +2573,18 @@ const styles = StyleSheet.create({
   topPopupActions: {
     width: '100%',
     flexDirection: 'row-reverse',
-    gap: 8,
-    marginTop: 2,
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    justifyContent: 'center',
-    flexShrink: 0
+    gap: 9,
+    marginTop: 4
   },
 
   topPopupPrimaryButton: {
     flex: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    minHeight: 40,
-    borderRadius: 15,
+    minHeight: 46,
+    borderRadius: 16,
     backgroundColor: ORANGE_LIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
-    alignSelf: 'stretch'
+    paddingHorizontal: 12
   },
 
   topPopupPrimaryText: {
@@ -2589,17 +2596,14 @@ const styles = StyleSheet.create({
 
   topPopupGhostButton: {
     flex: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    minHeight: 40,
-    borderRadius: 15,
+    minHeight: 46,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.18)',
     backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
-    alignSelf: 'stretch'
+    paddingHorizontal: 12
   },
 
   topPopupGhostText: {

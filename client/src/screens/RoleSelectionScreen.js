@@ -480,6 +480,212 @@ function TierChoiceButton({ title, subtitle, icon, selected, disabled, onPress }
   );
 }
 
+function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, afterSuccess }) {
+  const [mode, setMode] = useState('signin');
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      setAuthError('');
+      setPassword('');
+      setLoading(false);
+      return;
+    }
+
+    setMode('signin');
+  }, [visible]);
+
+  const submit = async () => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPassword = String(password || '').trim();
+    const cleanName = String(displayName || '').trim();
+
+    if (!isAuthConfigured) {
+      setAuthError('إعدادات تسجيل الدخول غير مفعلة حالياً.');
+      return;
+    }
+
+    if (!cleanEmail || !cleanPassword) {
+      setAuthError('اكتب الإيميل وكلمة السر.');
+      return;
+    }
+
+    if (cleanPassword.length < 6) {
+      setAuthError('كلمة السر لازم تكون 6 أحرف على الأقل.');
+      return;
+    }
+
+    if (mode === 'signup' && cleanName.length < 2) {
+      setAuthError('اكتب اسمك.');
+      return;
+    }
+
+    setLoading(true);
+    setAuthError('');
+
+    try {
+      if (mode === 'signup') {
+        await onSignUp?.({
+          displayName: cleanName,
+          email: cleanEmail,
+          password: cleanPassword
+        });
+      } else {
+        await onSignIn?.({
+          email: cleanEmail,
+          password: cleanPassword
+        });
+      }
+
+      await afterSuccess?.();
+      onClose?.();
+    } catch (error) {
+      setAuthError(error?.message || 'تعذر تسجيل الدخول.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!visible) return null;
+
+  return (
+    <View style={styles.authModalLayer} pointerEvents="auto">
+      <Pressable style={styles.authModalBackdrop} onPress={onClose} />
+
+      <View style={styles.authModalCard}>
+        <Text style={styles.authModalTitle}>
+          {mode === 'signup' ? 'إنشاء حساب Premium' : 'تسجيل الدخول'}
+        </Text>
+
+        <Text style={styles.authModalSubtitle}>
+          سجّل دخولك حتى تستخدم Premium من نفس الرصيد في كلمة وهنت.
+        </Text>
+
+        {mode === 'signup' && (
+          <>
+            <Text style={styles.authModalLabel}>اسمك</Text>
+            <TextInput
+              value={displayName}
+              onChangeText={setDisplayName}
+              placeholder="مثال: كريم"
+              placeholderTextColor="rgba(255,255,255,0.42)"
+              style={styles.authModalInput}
+              textAlign="right"
+              maxLength={24}
+            />
+          </>
+        )}
+
+        <Text style={styles.authModalLabel}>الإيميل</Text>
+        <TextInput
+          value={email}
+          onChangeText={setEmail}
+          placeholder="name@email.com"
+          placeholderTextColor="rgba(255,255,255,0.42)"
+          style={styles.authModalInput}
+          textAlign="right"
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+
+        <Text style={styles.authModalLabel}>كلمة السر</Text>
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          placeholder="6 أحرف على الأقل"
+          placeholderTextColor="rgba(255,255,255,0.42)"
+          style={styles.authModalInput}
+          textAlign="right"
+          autoCapitalize="none"
+          secureTextEntry
+        />
+
+        {!!authError && <Text style={styles.authModalError}>{authError}</Text>}
+
+        <Pressable
+          onPress={submit}
+          disabled={loading}
+          style={({ pressed }) => [
+            styles.authModalPrimaryButton,
+            loading && styles.disabled,
+            pressed && !loading && styles.pressed
+          ]}
+        >
+          <Text style={styles.authModalPrimaryText}>
+            {loading ? 'جاري المعالجة...' : mode === 'signup' ? 'إنشاء حساب' : 'دخول'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            setAuthError('');
+            setMode(mode === 'signup' ? 'signin' : 'signup');
+          }}
+          disabled={loading}
+          style={({ pressed }) => [styles.authModalSwitchButton, pressed && !loading && styles.pressed]}
+        >
+          <Text style={styles.authModalSwitchText}>
+            {mode === 'signup' ? 'عندي حساب بالفعل' : 'إنشاء حساب جديد'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={onClose}
+          disabled={loading}
+          style={({ pressed }) => [styles.authModalCloseButton, pressed && !loading && styles.pressed]}
+        >
+          <Text style={styles.authModalCloseText}>إغلاق</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+
+function AccountMiniCard({ authUser, premiumCredits, walletLoading, onRefreshPremiumWallet }) {
+  const displayName = getAuthDisplayName(authUser);
+
+  return (
+    <View style={styles.accountMiniCard}>
+      <View style={styles.accountAvatar}>
+        <MaterialCommunityIcons
+          name={authUser ? 'account-check-outline' : 'account-outline'}
+          size={20}
+          color={authUser ? NAVY : ORANGE_LIGHT}
+        />
+      </View>
+
+      <View style={styles.accountMiniTextBlock}>
+        <Text style={styles.accountMiniTitle}>
+          {authUser ? `الحساب: ${displayName || 'مستخدم'}` : 'غير مسجل دخول'}
+        </Text>
+        <Text style={styles.accountMiniSubtitle}>
+          {authUser
+            ? walletLoading
+              ? 'جاري تحديث رصيد Premium...'
+              : `رصيد Premium: ${Number(premiumCredits || 0)}`
+            : 'سجل دخول من اللوبي حتى تستخدم Premium.'}
+        </Text>
+      </View>
+
+      {authUser && (
+        <Pressable
+          onPress={onRefreshPremiumWallet}
+          disabled={walletLoading}
+          style={({ pressed }) => [styles.accountRefreshButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.accountRefreshText}>{walletLoading ? '...' : 'تحديث'}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+
 function RoleButton({ team, title, icon, selected, disabled, onPress }) {
   const isRed = team === TEAMS.RED;
 
@@ -691,6 +897,8 @@ export default function RoleSelectionScreen({
   premiumWallet = null,
   walletLoading = false,
   isAuthConfigured = false,
+  onAuthSignIn,
+  onAuthSignUp,
   onRefreshPremiumWallet,
   onChooseRole,
   onRenameTeam,
@@ -702,6 +910,7 @@ export default function RoleSelectionScreen({
   const selectedWordPack = game.wordPack || 'random';
   const teamNames = game.teamNames || {};
   const [contentTier, setContentTier] = useState(game.contentTier || 'FREE');
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [topPopup, setTopPopup] = useState(null);
 
   useEffect(() => {
@@ -858,6 +1067,13 @@ export default function RoleSelectionScreen({
           </View>
         )}
 
+        <AccountMiniCard
+          authUser={authUser}
+          premiumCredits={premiumCredits}
+          walletLoading={walletLoading}
+          onRefreshPremiumWallet={onRefreshPremiumWallet}
+        />
+
         <View style={styles.packSection}>
           <View style={styles.packHeader}>
             <Text style={styles.packHeaderTitle}>باقة الكلمات</Text>
@@ -903,7 +1119,29 @@ export default function RoleSelectionScreen({
               icon="crown-outline"
               selected={contentTier === 'PREMIUM'}
               disabled={!isHost}
-              onPress={() => setContentTier('PREMIUM')}
+              onPress={() => {
+                if (!isAuthConfigured) {
+                  Alert.alert('Premium', 'إعدادات تسجيل الدخول غير مفعلة حالياً.');
+                  return;
+                }
+
+                if (!authUser) {
+                  setShowAuthModal(true);
+                  return;
+                }
+
+                if (walletLoading) {
+                  Alert.alert('Premium', 'استنى شوي، جاري تحميل رصيد Premium.');
+                  return;
+                }
+
+                if (premiumCredits <= 0) {
+                  Alert.alert('Premium', 'رصيدك صفر ألعاب Premium. اشحن رصيدك أولاً.');
+                  return;
+                }
+
+                setContentTier('PREMIUM');
+              }}
             />
           </View>
 
@@ -1047,6 +1285,18 @@ export default function RoleSelectionScreen({
         onShare={shareLobbyLink}
         onContact={contactSupport}
         onClose={() => setTopPopup(null)}
+      />
+
+      <AuthModal
+        visible={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        onSignIn={onAuthSignIn}
+        onSignUp={onAuthSignUp}
+        isAuthConfigured={isAuthConfigured}
+        afterSuccess={async () => {
+          setContentTier('PREMIUM');
+          await onRefreshPremiumWallet?.();
+        }}
       />
     </View>
   );
@@ -1306,6 +1556,199 @@ modePillText: {
     fontSize: 13,
     fontWeight: '900',
     textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  authModalLayer: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 5000,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16
+  },
+
+  authModalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.58)'
+  },
+
+  authModalCard: {
+    width: '100%',
+    maxWidth: 390,
+    borderRadius: 24,
+    borderWidth: 1.3,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: NAVY,
+    padding: 16,
+    gap: 9,
+    shadowColor: '#000',
+    shadowOpacity: 0.32,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 10000
+  },
+
+  authModalTitle: {
+    color: WHITE,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  authModalSubtitle: {
+    color: 'rgba(255,255,255,0.70)',
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  authModalLabel: {
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  authModalInput: {
+    minHeight: 45,
+    borderRadius: 15,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    color: WHITE,
+    fontSize: 14,
+    fontWeight: '800',
+    paddingHorizontal: 12,
+    writingDirection: 'rtl'
+  },
+
+  authModalError: {
+    color: '#FFD6A8',
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  authModalPrimaryButton: {
+    minHeight: 45,
+    borderRadius: 15,
+    backgroundColor: ORANGE_LIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2
+  },
+
+  authModalPrimaryText: {
+    color: NAVY,
+    fontSize: 14,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  authModalSwitchButton: {
+    minHeight: 37,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  authModalSwitchText: {
+    color: WHITE,
+    fontSize: 12,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  authModalCloseButton: {
+    minHeight: 34,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  authModalCloseText: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 12,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  accountMiniCard: {
+    minHeight: 58,
+    borderRadius: 20,
+    borderWidth: 1.25,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: NAVY,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10,
+    shadowColor: NAVY_DARK,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4
+  },
+
+  accountAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,245,229,0.95)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  accountMiniTextBlock: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-end'
+  },
+
+  accountMiniTitle: {
+    color: WHITE,
+    fontSize: 13,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  accountMiniSubtitle: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 11,
+    fontWeight: '800',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    marginTop: 2
+  },
+
+  accountRefreshButton: {
+    minHeight: 28,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,138,31,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.35)',
+    paddingHorizontal: 11,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  accountRefreshText: {
+    color: ORANGE_LIGHT,
+    fontSize: 10,
+    fontWeight: '900',
     writingDirection: 'rtl'
   },
 
