@@ -1033,12 +1033,12 @@ function restartGame(payload) {
   const game = getGame(payload.lobbyCode);
   assertPlayerInRoom(game, payload.clientId);
 
-  if (game.status !== GAME_STATUS.FINISHED) {
-    if (game.hostClientId !== payload.clientId) {
-      throw createError('صاحب الغرفة فقط يقدر يعيد اللعبة الآن.');
-    }
+  if (game.status === GAME_STATUS.WAITING) {
+    return game;
+  }
 
-    return resetGame(game);
+  if (!Array.isArray(game.restartVotes)) {
+    game.restartVotes = [];
   }
 
   if (!game.restartVotes.includes(payload.clientId)) {
