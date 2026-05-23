@@ -1061,6 +1061,121 @@ router.post('/api/words', requireAdmin, async (req, res) => {
   });
 });
 
+
+router.post('/api/words/bulk', requireAdmin, async (req, res) => {
+  const packId = normalizeText(req.body.packId);
+  const tier = cleanTier(req.body.tier);
+  const difficulty = cleanDifficulty(req.body.difficulty);
+  const isActive = parseBoolean(req.body.isActive, true);
+  const linesText = String(req.body.linesText || req.body.wordsText || req.body.text || '');
+
+  if (!packId) {
+    return res.status(400).json({ ok: false, message: 'اختار باقة الكلمات.' });
+  }
+
+  const pack = await prisma.wordPack.findUnique({ where: { id: packId } });
+
+  if (!pack) {
+    return res.status(404).json({ ok: false, message: 'باقة الكلمات غير موجودة.' });
+  }
+
+  const rawLines = linesText
+    .split(/\r?\n/)
+    .map((line) => normalizeText(String(line || '').replace(/^[-*•\s\d.)،]+/, '')))
+    .filter(Boolean);
+
+  if (!rawLines.length) {
+    return res.status(400).json({ ok: false, message: 'الصق الكلمات، كل كلمة بسطر.' });
+  }
+
+  const seen = new Set();
+  const uniqueLines = [];
+  const skipped = [];
+
+  for (const line of rawLines) {
+    const validation = validateWordText(line);
+
+    if (!validation.ok) {
+      skipped.push({ text: line, reason: validation.message });
+      continue;
+    }
+
+    const normalizedText = normalizeKey(validation.text);
+
+    if (seen.has(normalizedText)) {
+      skipped.push({ text: validation.text, reason: 'مكررة داخل نفس الدفعة.' });
+      continue;
+    }
+
+    seen.add(normalizedText);
+    uniqueLines.push({
+      text: validation.text,
+      normalizedText
+    });
+  }
+
+  let created = 0;
+  let updated = 0;
+
+  for (const item of uniqueLines) {
+    const existing = await prisma.word.findUnique({
+      where: {
+        packId_normalizedText: {
+          packId,
+          normalizedText: item.normalizedText
+        }
+      },
+      select: { id: true }
+    });
+
+    await prisma.word.upsert({
+      where: {
+        packId_normalizedText: {
+          packId,
+          normalizedText: item.normalizedText
+        }
+      },
+      update: {
+        text: item.text,
+        difficulty,
+        tier,
+        isActive
+      },
+      create: {
+        packId,
+        text: item.text,
+        normalizedText: item.normalizedText,
+        difficulty,
+        tier,
+        isActive
+      }
+    });
+
+    if (existing) {
+      updated += 1;
+    } else {
+      created += 1;
+    }
+  }
+
+  const cache = await safeLoadContentCache();
+
+  res.json({
+    ok: true,
+    message: `تمت معالجة ${uniqueLines.length} كلمة: جديد ${created}، تحديث ${updated}، متجاوز ${skipped.length}.`,
+    summary: {
+      totalLines: rawLines.length,
+      valid: uniqueLines.length,
+      created,
+      updated,
+      skipped: skipped.length
+    },
+    skipped,
+    cache
+  });
+});
+
+
 router.patch('/api/words/:id', requireAdmin, async (req, res) => {
   const id = normalizeText(req.params.id);
   const current = await prisma.word.findUnique({ where: { id } });

@@ -175,6 +175,7 @@ async function loadContentCache() {
 
   for (const pack of packs) {
     const words = uniqueWords(pack.words || []);
+    const tieredWords = uniqueWordsByTier(pack.words || [], pack.tier);
 
     packsMeta.push({
       id: pack.id,

@@ -135,6 +135,27 @@ ADMIN_PASSWORD="اكتب_كلمة_سر_قوية"</div>
       </section>
 
       <section class="card">
+        <h2>إضافة كلمات بالجملة</h2>
+        <div class="notice">الصق الكلمات، كل كلمة بسطر. إذا الكلمة موجودة بنفس الباقة، يتم تحديثها بدل تكرارها.</div>
+
+        <label>الباقة</label><select id="bulkWordPack"></select>
+
+        <div class="row3">
+          <div><label>Tier</label><select id="bulkWordTier"><option>FREE</option><option>PREMIUM</option></select></div>
+          <div><label>Difficulty</label><select id="bulkWordDiff"><option>EASY</option><option>MEDIUM</option><option>HARD</option></select></div>
+          <div><label>الحالة</label><select id="bulkWordActive"><option value="true">مفعلة</option><option value="false">معطلة</option></select></div>
+        </div>
+
+        <label>الكلمات</label>
+        <textarea id="bulkWordsText" style="min-height:180px" placeholder="ميسي&#10;رونالدو&#10;ريال مدريد&#10;قهوة"></textarea>
+
+        <div class="actions">
+          <button onclick="saveBulkWords()">حفظ الكلمات بالجملة</button>
+          <button class="ghost" onclick="$('bulkWordsText').value=''">تفريغ</button>
+        </div>
+      </section>
+
+      <section class="card">
         <h2>آخر الكلمات</h2>
         <div id="wordsList" class="list"></div>
       </section>
@@ -309,7 +330,9 @@ async function loadStats(){
 }
 async function loadOptions(){
   opts=await api('/admin/api/options');
-  $('wordPack').innerHTML=opts.wordPacks.map(p=>`<option value="${p.id}">${esc(p.title)} (${p.id})</option>`).join('');
+  const wordPackOptions = opts.wordPacks.map(p=>`<option value="${p.id}">${esc(p.title)} (${p.id})</option>`).join('');
+  $('wordPack').innerHTML=wordPackOptions;
+  if($('bulkWordPack')) $('bulkWordPack').innerHTML=wordPackOptions;
   $('cat').innerHTML=opts.hintCategories.map(c=>`<option value="${c.id}">${esc(c.title)} (${c.id})</option>`).join('');
   if($('bulkCategory')){
     $('bulkCategory').innerHTML=opts.hintCategories.map(c=>`<option value="${c.id}" data-challenge="${esc(c.challengeType || c.id)}">${esc(c.title)} (${c.id})</option>`).join('');
@@ -640,6 +663,35 @@ async function saveWord(){
     $('wordText').value=''; msg(d.message+' — اكبس تحديث الكاش بعد ما تخلص إضافة.'); await loadWords(); await loadStats();
   }catch(e){alert(e.message)}
 }
+async function saveBulkWords(){
+  try{
+    const linesText = $('bulkWordsText').value || '';
+
+    if(!linesText.trim()){
+      alert('الصق الكلمات، كل كلمة بسطر.');
+      return;
+    }
+
+    const d=await api('/admin/api/words/bulk',{
+      method:'POST',
+      body:JSON.stringify({
+        packId:$('bulkWordPack').value,
+        linesText,
+        tier:$('bulkWordTier').value,
+        difficulty:$('bulkWordDiff').value,
+        isActive:$('bulkWordActive').value==='true'
+      })
+    });
+
+    $('bulkWordsText').value='';
+    msg((d.message || 'تم حفظ الكلمات بالجملة') + '\nتم تحديث الكاش تلقائياً.');
+    await loadWords();
+    await loadStats();
+  }catch(e){
+    alert(e.message);
+  }
+}
+
 async function loadWords(){
   const d=await api('/admin/api/words?packId='+encodeURIComponent($('wordPack').value||''));
   $('wordsList').innerHTML=d.words.map(w=>`<div class="item"><b>${esc(w.text)}</b><small>${esc(w.pack?.title)} · ${w.tier} · ${w.difficulty} · ${w.isActive?'مفعلة':'معطلة'}</small><div class="actions"><button class="ghost" onclick="toggleWord('${w.id}',${!w.isActive})">${w.isActive?'تعطيل':'تفعيل'}</button></div></div>`).join('')||'<div class="notice">لا يوجد كلمات</div>';
