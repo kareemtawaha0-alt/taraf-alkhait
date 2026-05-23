@@ -110,7 +110,6 @@ function buildCacheFromSeed(seed) {
   for (const pack of seed.WORD_PACKS || []) {
     const words = uniqueWords(pack.words || []);
     const tieredWords = uniqueWordsByTier(pack.words || [], pack.tier);
-    const tieredWords = uniqueWordsByTier(pack.words || [], pack.tier);
 
     packsMeta.push({
       id: pack.id,
