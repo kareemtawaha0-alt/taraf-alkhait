@@ -75,15 +75,37 @@ function registerSocketHandlers(io) {
       }
     });
 
-    socket.on(SOCKET_EVENTS.START_GAME, (payload = {}) => {
+    socket.on(SOCKET_EVENTS.START_GAME, async (payload = {}) => {
+      const contentTier = String(payload.contentTier || 'FREE').trim().toUpperCase() === 'PREMIUM'
+        ? 'PREMIUM'
+        : 'FREE';
+
+      const code = String(payload.lobbyCode || '').trim().toUpperCase();
+      const previousGame = code ? engine.games.get(code) : null;
+      const previousSnapshot = previousGame ? JSON.parse(JSON.stringify(previousGame)) : null;
+
       try {
-        const game = engine.startGame(payload);
+        const game = engine.startGame({
+          ...payload,
+          contentTier,
+          premiumHostUserId: null
+        });
+
+        if (contentTier === 'PREMIUM') {
+          const consumed = await consumePremiumGameCredit(payload.authToken);
+          game.premiumHostUserId = consumed?.user?.id || null;
+          game.contentTier = 'PREMIUM';
+        }
 
         emitState(io, game);
         if (game.gameType === GAME_TYPES.CODENAMES) {
           engine.startTimer(game.lobbyCode, (updatedGame) => emitState(io, updatedGame));
         }
       } catch (error) {
+        if (previousSnapshot && code) {
+          engine.games.set(code, previousSnapshot);
+        }
+
         emitError(socket, error);
       }
     });

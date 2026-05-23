@@ -536,6 +536,8 @@ function createGame(gameType = GAME_TYPES.CODENAMES) {
     selectorClientId: null,
     clueGuessesRemaining: 0,
     wordPack: DEFAULT_WORD_PACK,
+    contentTier: 'FREE',
+    premiumHostUserId: null,
     teamNames: {
       [TEAMS.RED]: 'الفريق الأول',
       [TEAMS.BLUE]: 'الفريق الثاني'
@@ -569,6 +571,10 @@ function getGame(lobbyCode) {
 
   if (!game.gameName) {
     game.gameName = game.gameType === GAME_TYPES.HINT ? 'تحدي الهنت' : 'كلمة';
+  }
+
+  if (!game.contentTier) {
+    game.contentTier = 'FREE';
   }
 
   if (!game.teamNames) {
@@ -693,6 +699,7 @@ function publicState(game) {
     clue: game.clue,
     clueGuessesRemaining: game.clueGuessesRemaining,
     wordPack: game.wordPack || DEFAULT_WORD_PACK,
+    contentTier: game.contentTier || 'FREE',
     teamNames: game.teamNames || {
       [TEAMS.RED]: 'الفريق الأول',
       [TEAMS.BLUE]: 'الفريق الثاني'
@@ -871,11 +878,16 @@ function renameTeam(payload) {
   return game;
 }
 
-function buildBoard(wordPack = DEFAULT_WORD_PACK) {
-  const wordsSource = getWordsForPack(wordPack);
+function buildBoard(wordPack = DEFAULT_WORD_PACK, contentTier = 'FREE') {
+  const tier = normalizeContentTier(contentTier);
+  const wordsSource = getWordsForPack(wordPack, { tier });
 
   if (wordsSource.length < CODENAMES_BOARD_LIMITS.GRID_SIZE) {
-    throw createError(`عدد الكلمات غير كافٍ. نحتاج ${CODENAMES_BOARD_LIMITS.GRID_SIZE} كلمة على الأقل.`);
+    throw createError(
+      tier === 'PREMIUM'
+        ? `عدد كلمات Premium غير كافٍ في هذه الباقة. نحتاج ${CODENAMES_BOARD_LIMITS.GRID_SIZE} كلمة Premium على الأقل.`
+        : `عدد كلمات Free غير كافٍ في هذه الباقة. نحتاج ${CODENAMES_BOARD_LIMITS.GRID_SIZE} كلمة Free على الأقل.`
+    );
   }
 
   const selectedWords = pickUnique(wordsSource, CODENAMES_BOARD_LIMITS.GRID_SIZE);
@@ -973,6 +985,8 @@ function startGame(payload) {
   const reason = canStart(game);
   if (reason) throw createError(reason);
 
+  const contentTier = normalizeContentTier(payload.contentTier);
+
   game.id = makeId('game_');
   game.status = GAME_STATUS.PLAYING;
   game.currentTurn = TEAMS.RED;
@@ -981,7 +995,9 @@ function startGame(payload) {
   game.selectorClientId = null;
   game.clueGuessesRemaining = 0;
   game.restartVotes = [];
-  game.gameWords = buildBoard(game.wordPack || DEFAULT_WORD_PACK);
+  game.contentTier = contentTier;
+  game.premiumHostUserId = contentTier === 'PREMIUM' ? String(payload.premiumHostUserId || '') || null : null;
+  game.gameWords = buildBoard(game.wordPack || DEFAULT_WORD_PACK, contentTier);
   game.winner = null;
   game.reason = null;
 
@@ -1023,6 +1039,8 @@ function resetGame(game) {
   game.clueGuessesRemaining = 0;
   game.restartVotes = [];
   game.gameWords = [];
+  game.contentTier = 'FREE';
+  game.premiumHostUserId = null;
   game.winner = null;
   game.reason = null;
 

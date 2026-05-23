@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AppButton from '../components/AppButton';
 import BrandLogo3D from '../components/BrandLogo3D';
@@ -176,6 +176,16 @@ function roleLabel(role) {
   if (role === ROLES.SPYMASTER) return 'ليدر';
   if (role === ROLES.AGENT) return 'لاعب';
   return 'بدون دور';
+}
+
+function getAuthDisplayName(user) {
+  return (
+    user?.user_metadata?.displayName ||
+    user?.user_metadata?.fullName ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')?.[0] ||
+    ''
+  );
 }
 
 function TopBarButton({ icon, label, onPress }) {
@@ -438,6 +448,38 @@ function PackButton({ pack, selected, disabled, onPress }) {
   );
 }
 
+function TierChoiceButton({ title, subtitle, icon, selected, disabled, onPress }) {
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tierChoiceButton,
+        selected && styles.tierChoiceButtonSelected,
+        disabled && styles.disabledPack,
+        pressed && !disabled && styles.pressed
+      ]}
+    >
+      <View style={[styles.tierChoiceIcon, selected && styles.tierChoiceIconSelected]}>
+        <MaterialCommunityIcons
+          name={icon}
+          size={18}
+          color={selected ? NAVY : ORANGE_LIGHT}
+        />
+      </View>
+
+      <View style={styles.tierChoiceTextBlock}>
+        <Text style={[styles.tierChoiceTitle, selected && styles.tierChoiceTitleSelected]}>
+          {title}
+        </Text>
+        <Text style={styles.tierChoiceSubtitle}>
+          {subtitle}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 function RoleButton({ team, title, icon, selected, disabled, onPress }) {
   const isRed = team === TEAMS.RED;
 
@@ -645,6 +687,11 @@ export default function RoleSelectionScreen({
   game,
   currentPlayer,
   isDisplayMode = false,
+  authUser = null,
+  premiumWallet = null,
+  walletLoading = false,
+  isAuthConfigured = false,
+  onRefreshPremiumWallet,
   onChooseRole,
   onRenameTeam,
   onSelectWordPack,
@@ -654,7 +701,27 @@ export default function RoleSelectionScreen({
   const isHost = !isDisplayMode && currentPlayer?.clientId === game.hostClientId;
   const selectedWordPack = game.wordPack || 'random';
   const teamNames = game.teamNames || {};
+  const [contentTier, setContentTier] = useState(game.contentTier || 'FREE');
   const [topPopup, setTopPopup] = useState(null);
+
+  useEffect(() => {
+    if (game.contentTier) {
+      setContentTier(game.contentTier);
+    }
+  }, [game.contentTier]);
+
+  const premiumCredits = Number(premiumWallet?.premiumGameCredits || 0);
+  const accountName = getAuthDisplayName(authUser);
+  const wantsPremium = contentTier === 'PREMIUM';
+  const premiumUnavailableReason = !isAuthConfigured
+    ? 'إعدادات Supabase غير مفعلة في الواجهة.'
+    : !authUser
+      ? 'سجل دخول أولاً لاستخدام Premium.'
+      : walletLoading
+        ? 'جاري تحميل رصيد Premium.'
+        : premiumCredits <= 0
+          ? 'رصيدك صفر ألعاب Premium. اشحن رصيدك أولاً.'
+          : '';
 
   useEffect(() => {
     return preloadImageBatch([TOP_BAR_LOGO, ...Object.values(WORD_PACK_IMAGES)], {
@@ -711,7 +778,7 @@ export default function RoleSelectionScreen({
     };
   }, [game.players, teamNames]);
 
-  const canStart =
+  const canStartBase =
     isHost &&
     requirements.enoughPlayers &&
     requirements.hasRedLeader &&
@@ -720,6 +787,8 @@ export default function RoleSelectionScreen({
     requirements.hasBlueAgent &&
     requirements.hasRedName &&
     requirements.hasBlueName;
+
+  const canStart = canStartBase && (!wantsPremium || !premiumUnavailableReason);
 
   const shareLobbyLink = async () => {
     try {
@@ -810,6 +879,64 @@ export default function RoleSelectionScreen({
           </View>
         </View>
 
+        <View style={styles.tierSection}>
+          <View style={styles.packHeader}>
+            <Text style={styles.packHeaderTitle}>نوع اللعبة</Text>
+            <Text style={styles.packHeaderSub}>
+              {isHost ? 'صاحب الغرفة يختار' : 'اختيار صاحب الغرفة'}
+            </Text>
+          </View>
+
+          <View style={styles.tierChoicesRow}>
+            <TierChoiceButton
+              title="Free"
+              subtitle="بدون خصم"
+              icon="lock-open-outline"
+              selected={contentTier === 'FREE'}
+              disabled={!isHost}
+              onPress={() => setContentTier('FREE')}
+            />
+
+            <TierChoiceButton
+              title="Premium"
+              subtitle="تخصم 1 لعبة"
+              icon="crown-outline"
+              selected={contentTier === 'PREMIUM'}
+              disabled={!isHost}
+              onPress={() => setContentTier('PREMIUM')}
+            />
+          </View>
+
+          <View style={styles.tierStatusBox}>
+            <MaterialCommunityIcons
+              name={authUser ? 'account-check-outline' : 'account-alert-outline'}
+              size={16}
+              color={contentTier === 'PREMIUM' ? ORANGE_LIGHT : 'rgba(255,255,255,0.75)'}
+            />
+            <Text style={styles.tierStatusText}>
+              {contentTier === 'PREMIUM'
+                ? authUser
+                  ? `الحساب: ${accountName || 'مستخدم'} · الرصيد: ${walletLoading ? '...' : premiumCredits} Premium`
+                  : 'Premium يحتاج تسجيل دخول صاحب الغرفة'
+                : 'Free لا يخصم من رصيد Premium'}
+            </Text>
+
+            {isHost && authUser && (
+              <Pressable
+                onPress={onRefreshPremiumWallet}
+                disabled={walletLoading}
+                style={({ pressed }) => [styles.tierRefreshButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.tierRefreshText}>{walletLoading ? '...' : 'تحديث'}</Text>
+              </Pressable>
+            )}
+          </View>
+
+          {isHost && wantsPremium && !!premiumUnavailableReason && (
+            <Text style={styles.tierWarningText}>{premiumUnavailableReason}</Text>
+          )}
+        </View>
+
         <View style={styles.teamsRow}>
           <TeamBox
             team={TEAMS.RED}
@@ -882,10 +1009,23 @@ export default function RoleSelectionScreen({
             {!isDisplayMode && (
               <View style={styles.bottomItem}>
                 <AppButton
-                  title={isHost ? 'ابدأ اللعبة' : 'بانتظار صاحب الغرفة'}
+                  title={
+                    isHost
+                      ? wantsPremium
+                        ? 'ابدأ Premium'
+                        : 'ابدأ اللعبة'
+                      : 'بانتظار صاحب الغرفة'
+                  }
                   variant="navy"
                   disabled={!canStart}
-                  onPress={onStartGame}
+                  onPress={() => {
+                    if (wantsPremium && premiumUnavailableReason) {
+                      Alert.alert('Premium', premiumUnavailableReason);
+                      return;
+                    }
+
+                    onStartGame?.({ contentTier });
+                  }}
                 />
               </View>
             )}
@@ -1263,6 +1403,136 @@ packSelectedMark: {
 },
   disabledPack: {
     opacity: 0.72
+  },
+
+  tierSection: {
+    borderRadius: 20,
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: NAVY,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 8,
+    shadowColor: NAVY_DARK,
+    shadowOpacity: 0.20,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5
+  },
+
+  tierChoicesRow: {
+    flexDirection: 'row-reverse',
+    gap: 8,
+    alignItems: 'stretch'
+  },
+
+  tierChoiceButton: {
+    flex: 1,
+    minHeight: 58,
+    borderRadius: 17,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    padding: 9,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 9
+  },
+
+  tierChoiceButtonSelected: {
+    borderColor: ORANGE_LIGHT,
+    backgroundColor: 'rgba(255,138,31,0.18)'
+  },
+
+  tierChoiceIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.35)',
+    backgroundColor: 'rgba(255,138,31,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  tierChoiceIconSelected: {
+    backgroundColor: ORANGE_LIGHT,
+    borderColor: ORANGE_LIGHT
+  },
+
+  tierChoiceTextBlock: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-end'
+  },
+
+  tierChoiceTitle: {
+    color: WHITE,
+    fontSize: 14,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  tierChoiceTitleSelected: {
+    color: ORANGE_LIGHT
+  },
+
+  tierChoiceSubtitle: {
+    color: 'rgba(255,255,255,0.65)',
+    fontSize: 10,
+    fontWeight: '800',
+    writingDirection: 'rtl',
+    textAlign: 'right'
+  },
+
+  tierStatusBox: {
+    minHeight: 34,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 7
+  },
+
+  tierStatusText: {
+    flex: 1,
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 11,
+    fontWeight: '800',
+    writingDirection: 'rtl',
+    textAlign: 'right'
+  },
+
+  tierRefreshButton: {
+    minHeight: 24,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,138,31,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.35)',
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  tierRefreshText: {
+    color: ORANGE_LIGHT,
+    fontSize: 10,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  tierWarningText: {
+    color: '#FFD6A8',
+    fontSize: 11,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    lineHeight: 16
   },
 
   teamsRow: {

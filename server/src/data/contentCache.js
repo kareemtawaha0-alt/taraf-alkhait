@@ -26,19 +26,54 @@ function cleanTier(value) {
   return tier === 'PREMIUM' ? 'PREMIUM' : 'FREE';
 }
 
+function normalizeWordRow(word, fallbackTier = 'FREE') {
+  const text = cleanWordText(typeof word === 'string' ? word : word?.text);
+  if (!text) return null;
+
+  return {
+    text,
+    tier: cleanTier(typeof word === 'string' ? fallbackTier : (word?.tier || fallbackTier))
+  };
+}
+
 function uniqueWords(words) {
   const seen = new Set();
   const out = [];
 
   for (const word of words || []) {
-    const clean = cleanWordText(typeof word === 'string' ? word : word?.text);
-    if (!clean) continue;
+    const row = normalizeWordRow(word);
+    if (!row) continue;
 
-    const key = normalizeKey(clean);
+    const key = normalizeKey(row.text);
     if (seen.has(key)) continue;
 
     seen.add(key);
-    out.push(clean);
+    out.push(row.text);
+  }
+
+  return out;
+}
+
+function uniqueWordsByTier(words, fallbackTier = 'FREE') {
+  const seenByTier = {
+    FREE: new Set(),
+    PREMIUM: new Set()
+  };
+
+  const out = {
+    FREE: [],
+    PREMIUM: []
+  };
+
+  for (const word of words || []) {
+    const row = normalizeWordRow(word, fallbackTier);
+    if (!row) continue;
+
+    const key = normalizeKey(row.text);
+    if (seenByTier[row.tier].has(key)) continue;
+
+    seenByTier[row.tier].add(key);
+    out[row.tier].push(row.text);
   }
 
   return out;
@@ -68,11 +103,14 @@ function normalizeQuestion(question) {
 function buildCacheFromSeed(seed) {
   const packsMeta = [];
   const wordsByPack = {};
+  const wordsByPackByTier = {};
   const wordPacksObject = {};
   const questionsByCategory = {};
 
   for (const pack of seed.WORD_PACKS || []) {
     const words = uniqueWords(pack.words || []);
+    const tieredWords = uniqueWordsByTier(pack.words || [], pack.tier);
+    const tieredWords = uniqueWordsByTier(pack.words || [], pack.tier);
 
     packsMeta.push({
       id: pack.id,
@@ -85,6 +123,7 @@ function buildCacheFromSeed(seed) {
     });
 
     wordsByPack[pack.id] = words;
+    wordsByPackByTier[pack.id] = tieredWords;
     wordPacksObject[pack.id] = words;
   }
 
@@ -99,6 +138,7 @@ function buildCacheFromSeed(seed) {
   return {
     packsMeta,
     wordsByPack,
+    wordsByPackByTier,
     wordPacksObject,
     questionsByCategory
   };
@@ -130,6 +170,7 @@ async function loadContentCache() {
 
   const packsMeta = [];
   const wordsByPack = {};
+  const wordsByPackByTier = {};
   const wordPacksObject = {};
   const questionsByCategory = {};
 
@@ -148,6 +189,7 @@ async function loadContentCache() {
     });
 
     wordsByPack[pack.id] = words;
+    wordsByPackByTier[pack.id] = tieredWords;
     wordPacksObject[pack.id] = words;
   }
 
@@ -159,6 +201,7 @@ async function loadContentCache() {
     cache = {
       packsMeta,
       wordsByPack,
+      wordsByPackByTier,
       wordPacksObject,
       questionsByCategory
     };
@@ -182,9 +225,27 @@ function isValidWordPack(id) {
   return Boolean(cache.wordsByPack[String(id || '').trim()]);
 }
 
-function getWordsForPack(id = DEFAULT_WORD_PACK) {
+function normalizeTierOption(options) {
+  if (!options) return null;
+
+  const value = typeof options === 'string'
+    ? options
+    : options.tier || options.contentTier || null;
+
+  if (!value) return null;
+
+  return cleanTier(value);
+}
+
+function getWordsForPack(id = DEFAULT_WORD_PACK, options = null) {
   const safeId = isValidWordPack(id) ? id : DEFAULT_WORD_PACK;
-  return cache.wordsByPack[safeId] || [];
+  const tier = normalizeTierOption(options);
+
+  if (!tier) {
+    return cache.wordsByPack[safeId] || [];
+  }
+
+  return cache.wordsByPackByTier?.[safeId]?.[tier] || [];
 }
 
 function getPackMeta(id = DEFAULT_WORD_PACK) {
@@ -201,6 +262,11 @@ function getContentCacheStats() {
     lastLoadedAt,
     wordPacks: cache.packsMeta.length,
     words: Object.values(cache.wordsByPack).reduce((sum, words) => sum + words.length, 0),
+    wordsByTier: Object.values(cache.wordsByPackByTier || {}).reduce((acc, tierMap) => {
+      acc.FREE += Number(tierMap?.FREE?.length || 0);
+      acc.PREMIUM += Number(tierMap?.PREMIUM?.length || 0);
+      return acc;
+    }, { FREE: 0, PREMIUM: 0 }),
     hintQuestionCategories: Object.keys(cache.questionsByCategory).length,
     hintQuestions: Object.values(cache.questionsByCategory).reduce((sum, questions) => sum + questions.length, 0)
   };

@@ -560,11 +560,50 @@ export default function App() {
     });
   };
 
-  const startGame = () => {
+  const startGame = async ({ contentTier = 'FREE' } = {}) => {
+    const requestedTier = String(contentTier || 'FREE').trim().toUpperCase() === 'PREMIUM'
+      ? 'PREMIUM'
+      : 'FREE';
+
+    let authToken = '';
+
+    if (requestedTier === 'PREMIUM') {
+      if (!authUser) {
+        Alert.alert('Premium', 'سجل دخول أولاً لاستخدام ألعاب Premium.');
+        return;
+      }
+
+      if (Number(premiumWallet?.premiumGameCredits || 0) <= 0) {
+        Alert.alert('Premium', 'رصيدك صفر ألعاب Premium. اشحن رصيدك أولاً.');
+        return;
+      }
+
+      if (!isSupabaseConfigured || !supabase) {
+        Alert.alert('Premium', 'إعدادات Supabase غير موجودة.');
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      authToken = data?.session?.access_token || '';
+
+      if (!authToken) {
+        Alert.alert('Premium', 'جلسة الدخول انتهت. سجل دخول مرة ثانية.');
+        return;
+      }
+    }
+
     emit(SOCKET_EVENTS.START_GAME, {
       lobbyCode: lobbyCodeRef.current || lobbyCode,
-      clientId
+      clientId,
+      contentTier: requestedTier,
+      authToken
     });
+
+    if (requestedTier === 'PREMIUM') {
+      setTimeout(() => {
+        loadPremiumWallet();
+      }, 1200);
+    }
   };
 
   const startHintGame = async ({
@@ -823,6 +862,11 @@ export default function App() {
             game={game}
             currentPlayer={currentPlayer}
             isDisplayMode={isDisplayMode}
+            authUser={authUser}
+            premiumWallet={premiumWallet}
+            walletLoading={walletLoading}
+            isAuthConfigured={isSupabaseConfigured}
+            onRefreshPremiumWallet={loadPremiumWallet}
             onChooseRole={chooseRole}
             onSelectWordPack={selectWordPack}
             onRenameTeam={renameTeam}
