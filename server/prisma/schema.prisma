@@ -165,6 +165,22 @@ model UsedPremiumQuestion {
 }
 
 
+
+model UsedPremiumWord {
+  id             String   @id @default(cuid())
+  userId         String
+  packId         String
+  normalizedText String
+  text           String
+  gameId         String?
+  lobbyCode      String?
+  usedAt         DateTime @default(now())
+
+  @@unique([userId, packId, normalizedText])
+  @@index([userId, packId, usedAt])
+  @@index([packId, normalizedText])
+}
+
 model Entitlement {
   id            String       @id @default(cuid())
   userId        String

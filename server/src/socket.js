@@ -1,6 +1,13 @@
 const { SOCKET_EVENTS, GAME_TYPES } = require('@almokhber/shared');
 const engine = require('./services/gameEngine');
-const { consumePremiumGameCredit, getUsedPremiumQuestionIds, markPremiumQuestionUsed } = require('./services/premiumWallet');
+const {
+  consumePremiumGameCredit,
+  getAuthUserFromToken,
+  getUsedPremiumQuestionIds,
+  markPremiumQuestionUsed,
+  getUsedPremiumWordKeys,
+  consumePremiumGameCreditAndMarkWords
+} = require('./services/premiumWallet');
 
 function emitState(io, game) {
   io.to(game.lobbyCode).emit(SOCKET_EVENTS.STATE_UPDATE, engine.publicState(game));
@@ -85,15 +92,34 @@ function registerSocketHandlers(io) {
       const previousSnapshot = previousGame ? JSON.parse(JSON.stringify(previousGame)) : null;
 
       try {
+        let premiumUserId = null;
+        let premiumUsedWordKeys = [];
+
+        if (contentTier === 'PREMIUM') {
+          const authUser = await getAuthUserFromToken(payload.authToken);
+          premiumUserId = String(authUser.id);
+          const packId = previousGame?.wordPack || 'random';
+          premiumUsedWordKeys = await getUsedPremiumWordKeys(premiumUserId, packId);
+        }
+
         const game = engine.startGame({
           ...payload,
           contentTier,
-          premiumHostUserId: null
+          premiumHostUserId: premiumUserId,
+          premiumUsedWordKeys
         });
 
         if (contentTier === 'PREMIUM') {
-          const consumed = await consumePremiumGameCredit(payload.authToken);
-          game.premiumHostUserId = consumed?.user?.id || null;
+          const selectedWords = (game.gameWords || []).map((word) => word.text).filter(Boolean);
+
+          const consumed = await consumePremiumGameCreditAndMarkWords(payload.authToken, {
+            packId: game.wordPack || 'random',
+            words: selectedWords,
+            gameId: game.id,
+            lobbyCode: game.lobbyCode
+          });
+
+          game.premiumHostUserId = consumed?.user?.id || premiumUserId;
           game.contentTier = 'PREMIUM';
         }
 

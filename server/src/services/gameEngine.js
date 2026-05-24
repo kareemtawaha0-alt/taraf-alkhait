@@ -878,7 +878,38 @@ function renameTeam(payload) {
   return game;
 }
 
-function buildBoard(wordPack = DEFAULT_WORD_PACK, contentTier = 'FREE') {
+function normalizeWordKey(value) {
+  return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function pickPremiumWordsWithFallback(wordsSource, usedWordKeys = []) {
+  const usedSet = new Set(
+    (Array.isArray(usedWordKeys) ? usedWordKeys : [])
+      .map(normalizeWordKey)
+      .filter(Boolean)
+  );
+
+  const freshWords = wordsSource.filter((word) => !usedSet.has(normalizeWordKey(word)));
+  const selectedFresh = pickUnique(
+    freshWords,
+    Math.min(freshWords.length, CODENAMES_BOARD_LIMITS.GRID_SIZE)
+  );
+
+  if (selectedFresh.length >= CODENAMES_BOARD_LIMITS.GRID_SIZE) {
+    return selectedFresh;
+  }
+
+  const selectedSet = new Set(selectedFresh.map(normalizeWordKey));
+  const fallbackWords = wordsSource.filter((word) => !selectedSet.has(normalizeWordKey(word)));
+  const selectedFallback = pickUnique(
+    fallbackWords,
+    CODENAMES_BOARD_LIMITS.GRID_SIZE - selectedFresh.length
+  );
+
+  return [...selectedFresh, ...selectedFallback];
+}
+
+function buildBoard(wordPack = DEFAULT_WORD_PACK, contentTier = 'FREE', options = {}) {
   const tier = normalizeContentTier(contentTier);
   const wordsSource = getWordsForPack(wordPack, { tier });
 
@@ -890,7 +921,13 @@ function buildBoard(wordPack = DEFAULT_WORD_PACK, contentTier = 'FREE') {
     );
   }
 
-  const selectedWords = pickUnique(wordsSource, CODENAMES_BOARD_LIMITS.GRID_SIZE);
+  const selectedWords = tier === 'PREMIUM'
+    ? pickPremiumWordsWithFallback(wordsSource, options.premiumUsedWordKeys || [])
+    : pickUnique(wordsSource, CODENAMES_BOARD_LIMITS.GRID_SIZE);
+
+  if (selectedWords.length < CODENAMES_BOARD_LIMITS.GRID_SIZE) {
+    throw createError(`عدد الكلمات غير كافٍ. نحتاج ${CODENAMES_BOARD_LIMITS.GRID_SIZE} كلمة على الأقل.`);
+  }
 
   const types = shuffle([
     ...Array(CODENAMES_BOARD_LIMITS.RED_WORDS).fill(WORD_TYPES.RED),
@@ -997,7 +1034,9 @@ function startGame(payload) {
   game.restartVotes = [];
   game.contentTier = contentTier;
   game.premiumHostUserId = contentTier === 'PREMIUM' ? String(payload.premiumHostUserId || '') || null : null;
-  game.gameWords = buildBoard(game.wordPack || DEFAULT_WORD_PACK, contentTier);
+  game.gameWords = buildBoard(game.wordPack || DEFAULT_WORD_PACK, contentTier, {
+    premiumUsedWordKeys: payload.premiumUsedWordKeys || []
+  });
   game.winner = null;
   game.reason = null;
 

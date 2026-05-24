@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 const { prisma } = require('../db/prisma');
 
@@ -58,6 +59,48 @@ function createPublicError(message) {
   const error = new Error(message);
   error.publicMessage = message;
   return error;
+}
+
+function normalizeText(value) {
+  return String(value || '').trim().replace(/\s+/g, ' ');
+}
+
+function normalizeWordKey(value) {
+  return normalizeText(value).toLowerCase();
+}
+
+function makeUsedWordId() {
+  return `used_word_${Date.now()}_${crypto.randomBytes(8).toString('hex')}`;
+}
+
+async function ensureUsedPremiumWordTable(db = prisma) {
+  await db.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "UsedPremiumWord" (
+      "id" TEXT PRIMARY KEY,
+      "userId" TEXT NOT NULL,
+      "packId" TEXT NOT NULL,
+      "normalizedText" TEXT NOT NULL,
+      "text" TEXT NOT NULL,
+      "gameId" TEXT,
+      "lobbyCode" TEXT,
+      "usedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.$executeRawUnsafe(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "UsedPremiumWord_userId_packId_normalizedText_key"
+    ON "UsedPremiumWord" ("userId", "packId", "normalizedText")
+  `);
+
+  await db.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "UsedPremiumWord_userId_packId_usedAt_idx"
+    ON "UsedPremiumWord" ("userId", "packId", "usedAt")
+  `);
+
+  await db.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "UsedPremiumWord_packId_normalizedText_idx"
+    ON "UsedPremiumWord" ("packId", "normalizedText")
+  `);
 }
 
 function getDisplayName(authUser) {
@@ -233,6 +276,141 @@ async function markPremiumQuestionUsed({
 }
 
 
+async function getUsedPremiumWordKeys(userId, packId) {
+  const cleanUserId = String(userId || '').trim();
+  const cleanPackId = String(packId || '').trim();
+
+  if (!cleanUserId || !cleanPackId) {
+    return [];
+  }
+
+  await ensureUsedPremiumWordTable();
+
+  const rows = await prisma.$queryRaw`
+    SELECT "normalizedText"
+    FROM "UsedPremiumWord"
+    WHERE "userId" = ${cleanUserId}
+      AND "packId" = ${cleanPackId}
+  `;
+
+  return rows
+    .map((row) => row.normalizedText)
+    .filter(Boolean);
+}
+
+async function markPremiumWordsUsed({
+  userId,
+  packId,
+  words,
+  gameId,
+  lobbyCode
+}, db = prisma) {
+  const cleanUserId = String(userId || '').trim();
+  const cleanPackId = String(packId || '').trim();
+  const cleanWords = Array.isArray(words)
+    ? words
+        .map((word) => normalizeText(typeof word === 'string' ? word : word?.text))
+        .filter(Boolean)
+    : [];
+
+  if (!cleanUserId || !cleanPackId || !cleanWords.length) {
+    return { count: 0 };
+  }
+
+  await ensureUsedPremiumWordTable(db);
+
+  const seen = new Set();
+  let count = 0;
+
+  for (const text of cleanWords) {
+    const normalizedText = normalizeWordKey(text);
+    if (!normalizedText || seen.has(normalizedText)) continue;
+
+    seen.add(normalizedText);
+
+    await db.$executeRaw`
+      INSERT INTO "UsedPremiumWord"
+        ("id", "userId", "packId", "normalizedText", "text", "gameId", "lobbyCode", "usedAt")
+      VALUES
+        (${makeUsedWordId()}, ${cleanUserId}, ${cleanPackId}, ${normalizedText}, ${text}, ${gameId ? String(gameId) : null}, ${lobbyCode ? String(lobbyCode) : null}, NOW())
+      ON CONFLICT ("userId", "packId", "normalizedText")
+      DO UPDATE SET
+        "text" = EXCLUDED."text",
+        "gameId" = EXCLUDED."gameId",
+        "lobbyCode" = EXCLUDED."lobbyCode",
+        "usedAt" = NOW()
+    `;
+
+    count += 1;
+  }
+
+  return { count };
+}
+
+async function consumePremiumGameCreditAndMarkWords(token, {
+  packId,
+  words,
+  gameId,
+  lobbyCode
+} = {}) {
+  const authUser = await getAuthUserFromToken(token);
+  const userId = String(authUser.id);
+  const email = authUser.email ? String(authUser.email).toLowerCase() : null;
+  const displayName = getDisplayName(authUser);
+
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.upsert({
+      where: { id: userId },
+      update: {
+        email,
+        displayName
+      },
+      create: {
+        id: userId,
+        email,
+        displayName
+      }
+    });
+
+    const wallet = await tx.premiumWallet.upsert({
+      where: { userId },
+      update: {},
+      create: {
+        userId,
+        premiumGameCredits: 0,
+        totalPurchasedCredits: 0,
+        totalConsumedCredits: 0
+      }
+    });
+
+    if (wallet.premiumGameCredits <= 0) {
+      throw createPublicError('رصيد Premium صفر. اشحن ألعاب Premium أولاً.');
+    }
+
+    await markPremiumWordsUsed({
+      userId,
+      packId,
+      words,
+      gameId,
+      lobbyCode
+    }, tx);
+
+    const updatedWallet = await tx.premiumWallet.update({
+      where: { userId },
+      data: {
+        premiumGameCredits: { decrement: 1 },
+        totalConsumedCredits: { increment: 1 }
+      }
+    });
+
+    return {
+      user,
+      wallet: updatedWallet
+    };
+  });
+}
+
+
 async function purchaseTestPremiumPackage(token, productId) {
   const pack = getPremiumTestPackage(productId);
 
@@ -313,5 +491,8 @@ module.exports = {
   consumePremiumGameCredit,
   getUsedPremiumQuestionIds,
   markPremiumQuestionUsed,
+  getUsedPremiumWordKeys,
+  markPremiumWordsUsed,
+  consumePremiumGameCreditAndMarkWords,
   purchaseTestPremiumPackage
 };
