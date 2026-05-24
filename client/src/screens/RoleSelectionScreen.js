@@ -738,25 +738,45 @@ function PlayerRow({ player, teamNames }) {
 
 function TeamNameEditor({ team, value, canEdit, onRenameTeam }) {
   const [draft, setDraft] = useState(value || '');
+  const [isEditing, setIsEditing] = useState(false);
 
   useEffect(() => {
-    setDraft(value || '');
-  }, [team, value]);
+    if (!isEditing) {
+      setDraft(value || '');
+    }
+  }, [team, value, isEditing]);
 
   useEffect(() => {
-    if (!canEdit || typeof onRenameTeam !== 'function') return undefined;
+    if (!canEdit || !isEditing || typeof onRenameTeam !== 'function') return undefined;
 
     const cleanDraft = String(draft || '').trim().replace(/\s+/g, ' ');
     const cleanValue = String(value || '').trim().replace(/\s+/g, ' ');
 
-    if (cleanDraft === cleanValue) return undefined;
+    // لا نرسل قيمة فاضية للسيرفر أثناء المسح، حتى لا يرجع الاسم الافتراضي فوق كتابة اللاعب.
+    if (cleanDraft.length < 2 || cleanDraft === cleanValue) return undefined;
 
     const timeout = setTimeout(() => {
       onRenameTeam(team, cleanDraft);
     }, 450);
 
     return () => clearTimeout(timeout);
-  }, [canEdit, draft, onRenameTeam, team, value]);
+  }, [canEdit, draft, isEditing, onRenameTeam, team, value]);
+
+  const finishEditing = () => {
+    const cleanDraft = String(draft || '').trim().replace(/\s+/g, ' ');
+    const cleanValue = String(value || '').trim().replace(/\s+/g, ' ');
+
+    setIsEditing(false);
+
+    if (cleanDraft.length >= 2 && cleanDraft !== cleanValue && typeof onRenameTeam === 'function') {
+      onRenameTeam(team, cleanDraft);
+      return;
+    }
+
+    if (cleanDraft.length < 2) {
+      setDraft(value || '');
+    }
+  };
 
   if (!canEdit) return null;
 
@@ -765,6 +785,8 @@ function TeamNameEditor({ team, value, canEdit, onRenameTeam }) {
       <Text style={styles.teamNameHint}>اسم الفريق</Text>
       <TextInput
         value={draft}
+        onFocus={() => setIsEditing(true)}
+        onBlur={finishEditing}
         onChangeText={setDraft}
         placeholder="اكتبوا اسم الفريق"
         placeholderTextColor="rgba(255,255,255,0.48)"
@@ -773,6 +795,7 @@ function TeamNameEditor({ team, value, canEdit, onRenameTeam }) {
         textAlign="right"
         autoCorrect={false}
         autoCapitalize="none"
+        selectTextOnFocus
       />
     </View>
   );

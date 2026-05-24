@@ -266,6 +266,28 @@ function normalizeGameType(value) {
   return value === GAME_TYPES.HINT ? GAME_TYPES.HINT : GAME_TYPES.CODENAMES;
 }
 
+function isDisplayOnlyPayload(payload = {}) {
+  return payload.displayOnly === true || payload.isDisplayMode === true;
+}
+
+function isDisplayOnlyPlayer(player = {}) {
+  return (
+    player.displayOnly === true ||
+    player.isDisplayMode === true ||
+    (
+      !player.role &&
+      !player.team &&
+      String(player.nickname || '').trim() === 'شاشة عرض'
+    )
+  );
+}
+
+function removeDisplayOnlyPlayers(game) {
+  if (!game || !Array.isArray(game.players)) return;
+
+  game.players = game.players.filter((player) => !isDisplayOnlyPlayer(player));
+}
+
 function otherTeam(team) {
   return team === TEAMS.RED ? TEAMS.BLUE : TEAMS.RED;
 }
@@ -561,6 +583,8 @@ function getGame(lobbyCode) {
 
   if (!game) throw createError('الغرفة غير موجودة. تأكد من الكود.');
 
+  removeDisplayOnlyPlayers(game);
+
   if (!Array.isArray(game.restartVotes)) {
     game.restartVotes = [];
   }
@@ -735,6 +759,11 @@ function publicState(game) {
 }
 
 function addOrRestorePlayer(game, payload, socketId) {
+  if (isDisplayOnlyPayload(payload)) {
+    removeDisplayOnlyPlayers(game);
+    return null;
+  }
+
   const nickname = ensureNickname(payload.nickname);
   const clientId = String(payload.clientId || '').trim();
 
@@ -782,6 +811,10 @@ function createRoom(payload, socketId) {
   const game = createGame(payload.gameType);
   const hostPlayer = addOrRestorePlayer(game, payload, socketId);
 
+  if (!hostPlayer) {
+    throw createError('شاشة العرض لا يمكنها إنشاء غرفة.');
+  }
+
   game.hostClientId = hostPlayer.clientId;
 
   return game;
@@ -789,17 +822,30 @@ function createRoom(payload, socketId) {
 
 function joinRoom(payload, socketId) {
   const game = getGame(payload.lobbyCode);
+
+  if (isDisplayOnlyPayload(payload)) {
+    removeDisplayOnlyPlayers(game);
+    return game;
+  }
+
   addOrRestorePlayer(game, payload, socketId);
   return game;
 }
 
 function joinDisplay(payload) {
   const game = getGame(payload.lobbyCode);
+  removeDisplayOnlyPlayers(game);
   return game;
 }
 
 function reconnectPlayer(payload, socketId) {
   const game = getGame(payload.lobbyCode);
+
+  if (isDisplayOnlyPayload(payload)) {
+    removeDisplayOnlyPlayers(game);
+    return game;
+  }
+
   const player = findPlayer(game, payload.clientId);
 
   if (!player) throw createError('لم نجد جلستك داخل هذه الغرفة. ادخل من جديد.');
@@ -950,6 +996,8 @@ function buildBoard(wordPack = DEFAULT_WORD_PACK, contentTier = 'FREE', options 
 }
 
 function canStart(game) {
+  removeDisplayOnlyPlayers(game);
+
   if (game.players.length < GAME_LIMITS.MIN_PLAYERS) {
     return 'نحتاج 4 لاعبين على الأقل: ليدر ولاعب لكل فريق.';
   }
