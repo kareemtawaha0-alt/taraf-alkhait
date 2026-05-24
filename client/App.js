@@ -819,7 +819,7 @@ export default function App() {
             walletLoading={walletLoading}
             isAuthConfigured={isSupabaseConfigured}
             onRefreshPremiumWallet={loadPremiumWallet}
-            onPremiumTestPurchase={purchaseTestPremiumPackage}
+            onPremiumPurchasePackage={null}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
             onAuthSignOut={signOutAuth}
@@ -839,6 +839,7 @@ export default function App() {
             isAuthConfigured={isSupabaseConfigured}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
+            onPremiumPurchasePackage={null}
             onRefreshPremiumWallet={loadPremiumWallet}
             onStartHintGame={startHintGame}
             onLeave={leaveToLobby}
@@ -871,6 +872,7 @@ export default function App() {
             isAuthConfigured={isSupabaseConfigured}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
+            onPremiumPurchasePackage={null}
             onRefreshPremiumWallet={loadPremiumWallet}
             onChooseRole={chooseRole}
             onSelectWordPack={selectWordPack}

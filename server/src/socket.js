@@ -6,7 +6,8 @@ const {
   getUsedPremiumQuestionIds,
   markPremiumQuestionUsed,
   getUsedPremiumWordKeys,
-  consumePremiumGameCreditAndMarkWords
+  reservePremiumGameCreditForAuthUser,
+  markPremiumWordsUsedInBackground
 } = require('./services/premiumWallet');
 
 function emitState(io, game) {
@@ -93,13 +94,22 @@ function registerSocketHandlers(io) {
 
       try {
         let premiumUserId = null;
+        let premiumAuthUser = null;
         let premiumUsedWordKeys = [];
+        let reservedPremium = null;
 
         if (contentTier === 'PREMIUM') {
-          const authUser = await getAuthUserFromToken(payload.authToken);
-          premiumUserId = String(authUser.id);
+          premiumAuthUser = await getAuthUserFromToken(payload.authToken);
+          premiumUserId = String(premiumAuthUser.id);
           const packId = previousGame?.wordPack || 'random';
-          premiumUsedWordKeys = await getUsedPremiumWordKeys(premiumUserId, packId);
+
+          const [reserved, usedKeys] = await Promise.all([
+            reservePremiumGameCreditForAuthUser(premiumAuthUser),
+            getUsedPremiumWordKeys(premiumUserId, packId)
+          ]);
+
+          reservedPremium = reserved;
+          premiumUsedWordKeys = usedKeys;
         }
 
         const game = engine.startGame({
@@ -110,22 +120,25 @@ function registerSocketHandlers(io) {
         });
 
         if (contentTier === 'PREMIUM') {
-          const selectedWords = (game.gameWords || []).map((word) => word.text).filter(Boolean);
-
-          const consumed = await consumePremiumGameCreditAndMarkWords(payload.authToken, {
-            packId: game.wordPack || 'random',
-            words: selectedWords,
-            gameId: game.id,
-            lobbyCode: game.lobbyCode
-          });
-
-          game.premiumHostUserId = consumed?.user?.id || premiumUserId;
+          game.premiumHostUserId = reservedPremium?.user?.id || premiumUserId;
           game.contentTier = 'PREMIUM';
         }
 
         emitState(io, game);
         if (game.gameType === GAME_TYPES.CODENAMES) {
           engine.startTimer(game.lobbyCode, (updatedGame) => emitState(io, updatedGame));
+        }
+
+        if (contentTier === 'PREMIUM') {
+          const selectedWords = (game.gameWords || []).map((word) => word.text).filter(Boolean);
+
+          markPremiumWordsUsedInBackground({
+            userId: game.premiumHostUserId,
+            packId: game.wordPack || 'random',
+            words: selectedWords,
+            gameId: game.id,
+            lobbyCode: game.lobbyCode
+          });
         }
       } catch (error) {
         if (previousSnapshot && code) {

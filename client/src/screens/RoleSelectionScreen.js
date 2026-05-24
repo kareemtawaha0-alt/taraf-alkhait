@@ -131,6 +131,30 @@ const WORD_PACK_IMAGES = {
   english: require('../assets/word-packs/english.png')
 };
 
+const PREMIUM_PACKAGES = [
+  {
+    id: 'premium_1',
+    credits: 1,
+    title: 'لعبة Premium واحدة',
+    priceLabel: '2 دينار',
+    subtitle: 'مناسبة لتجربة سريعة'
+  },
+  {
+    id: 'premium_3',
+    credits: 3,
+    title: '3 ألعاب Premium',
+    priceLabel: '5 دنانير',
+    subtitle: 'أوفر من شراء لعبة واحدة'
+  },
+  {
+    id: 'premium_10',
+    credits: 10,
+    title: '10 ألعاب Premium',
+    priceLabel: '15 دينار',
+    subtitle: 'أفضل قيمة للجلسات الطويلة'
+  }
+];
+
 
 function defaultTeamLabel(team) {
   if (team === TEAMS.RED) return 'الفريق الأول';
@@ -646,6 +670,139 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
 }
 
 
+function PremiumStoreModal({
+  visible,
+  onClose,
+  authUser,
+  premiumWallet,
+  walletLoading,
+  onRefreshPremiumWallet,
+  onPurchasePackage,
+  onRequireLogin,
+  afterPurchase
+}) {
+  const credits = Number(premiumWallet?.premiumGameCredits || 0);
+  const [purchasingPackageId, setPurchasingPackageId] = useState(null);
+
+  const choosePackage = async (pack) => {
+    if (!authUser) {
+      onClose?.();
+      onRequireLogin?.();
+      return;
+    }
+
+    if (!onPurchasePackage) {
+      Alert.alert(
+        'شحن Premium',
+        `اخترت: ${pack.title}\nالسعر المتوقع: ${pack.priceLabel}\n\nالدفع الحقيقي غير مربوط حالياً. حالياً اشحن نفس الحساب من لوحة الأدمن.\nبعد ربط الدفع لاحقاً، هذه الباقة ستضيف ${pack.credits} ألعاب Premium تلقائياً.`
+      );
+      return;
+    }
+
+    setPurchasingPackageId(pack.id);
+
+    try {
+      const result = await onPurchasePackage(pack.id);
+      const nextCredits = Number(result?.wallet?.premiumGameCredits ?? 0);
+
+      Alert.alert(
+        'تم الشحن',
+        `تمت إضافة ${pack.credits} ألعاب Premium لحسابك.\nرصيدك الحالي: ${nextCredits} ألعاب Premium.`
+      );
+
+      await onRefreshPremiumWallet?.();
+      afterPurchase?.(result);
+      onClose?.();
+    } catch (error) {
+      Alert.alert('تعذر الشحن', error?.message || 'حدث خطأ أثناء شحن Premium.');
+    } finally {
+      setPurchasingPackageId(null);
+    }
+  };
+
+  if (!visible) return null;
+
+  return (
+    <View style={styles.premiumStoreLayer} pointerEvents="auto">
+      <Pressable style={styles.premiumStoreBackdrop} onPress={onClose} />
+
+      <View style={styles.premiumStoreCard}>
+        <ScrollView
+          style={styles.premiumStoreScroll}
+          contentContainerStyle={styles.premiumStoreScrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
+        >
+          <View style={styles.premiumStoreIcon}>
+            <MaterialCommunityIcons name="crown-outline" size={26} color={NAVY} />
+          </View>
+
+          <Text style={styles.premiumStoreTitle}>شحن ألعاب Premium</Text>
+          <Text style={styles.premiumStoreSubtitle}>
+            اشحن رصيدك من نفس المكان. كل لعبة Premium تخصم رصيد واحد عند البداية.
+          </Text>
+
+          <View style={styles.currentCreditsPill}>
+            <MaterialCommunityIcons name="ticket-confirmation-outline" size={16} color={ORANGE_LIGHT} />
+            <Text style={styles.currentCreditsText}>
+              رصيدك الحالي: {walletLoading ? '...' : credits} ألعاب Premium
+            </Text>
+          </View>
+
+          <View style={styles.premiumPackagesList}>
+            {PREMIUM_PACKAGES.map((pack) => (
+              <Pressable
+                key={pack.id}
+                disabled={!!purchasingPackageId}
+                onPress={() => choosePackage(pack)}
+                style={({ pressed }) => [
+                  styles.premiumPackageCard,
+                  !!purchasingPackageId && styles.disabled,
+                  pressed && !purchasingPackageId && styles.pressed
+                ]}
+              >
+                <View style={styles.packagePriceBadge}>
+                  <Text style={styles.packagePriceText}>
+                    {purchasingPackageId === pack.id ? 'جاري...' : pack.priceLabel}
+                  </Text>
+                </View>
+
+                <View style={styles.packageTextBlock}>
+                  <Text style={styles.packageTitle}>{pack.title}</Text>
+                  <Text style={styles.packageSubtitle}>{pack.subtitle}</Text>
+                </View>
+
+                <MaterialCommunityIcons name="chevron-left" size={22} color="rgba(255,255,255,0.72)" />
+              </Pressable>
+            ))}
+          </View>
+
+          <Text style={styles.premiumStoreNote}>
+            الدفع الحقيقي غير مربوط حالياً. حالياً اشحن الرصيد من لوحة الأدمن، ولا يوجد شحن تجريبي مجاني.
+          </Text>
+
+          <View style={styles.premiumStoreActions}>
+            <Pressable
+              onPress={onRefreshPremiumWallet}
+              style={({ pressed }) => [styles.premiumStoreGhostButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.premiumStoreGhostText}>تحديث الرصيد</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onClose}
+              style={({ pressed }) => [styles.premiumStoreCloseButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.premiumStoreCloseText}>إغلاق</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
 function AccountMiniCard({ authUser, premiumCredits, walletLoading, onRefreshPremiumWallet }) {
   const displayName = getAuthDisplayName(authUser);
 
@@ -922,6 +1079,7 @@ export default function RoleSelectionScreen({
   isAuthConfigured = false,
   onAuthSignIn,
   onAuthSignUp,
+  onPremiumPurchasePackage,
   onRefreshPremiumWallet,
   onChooseRole,
   onRenameTeam,
@@ -934,6 +1092,7 @@ export default function RoleSelectionScreen({
   const teamNames = game.teamNames || {};
   const [contentTier, setContentTier] = useState(game.contentTier || 'FREE');
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showPremiumStore, setShowPremiumStore] = useState(false);
   const [topPopup, setTopPopup] = useState(null);
 
   useEffect(() => {
@@ -1159,7 +1318,8 @@ export default function RoleSelectionScreen({
                 }
 
                 if (premiumCredits <= 0) {
-                  Alert.alert('Premium', 'رصيدك صفر ألعاب Premium. اشحن رصيدك أولاً.');
+                  setContentTier('PREMIUM');
+                  setShowPremiumStore(true);
                   return;
                 }
 
@@ -1184,14 +1344,36 @@ export default function RoleSelectionScreen({
 
             {isHost && authUser && (
               <Pressable
-                onPress={onRefreshPremiumWallet}
+                onPress={() => {
+                  if (premiumCredits <= 0) {
+                    setShowPremiumStore(true);
+                    return;
+                  }
+
+                  onRefreshPremiumWallet?.();
+                }}
                 disabled={walletLoading}
                 style={({ pressed }) => [styles.tierRefreshButton, pressed && styles.pressed]}
               >
-                <Text style={styles.tierRefreshText}>{walletLoading ? '...' : 'تحديث'}</Text>
+                <Text style={styles.tierRefreshText}>
+                  {walletLoading ? '...' : premiumCredits <= 0 ? 'اشحن زيادة' : 'تحديث الرصيد'}
+                </Text>
               </Pressable>
             )}
           </View>
+
+          {contentTier === 'PREMIUM' && isHost && (
+            <Pressable
+              onPress={() => (authUser ? setShowPremiumStore(true) : setShowAuthModal(true))}
+              style={({ pressed }) => [styles.premiumRechargeButton, pressed && styles.pressed]}
+            >
+              <MaterialCommunityIcons name="crown-outline" size={18} color={NAVY} />
+              <Text style={styles.premiumRechargeButtonText}>
+                {premiumCredits > 0 ? 'شحن رصيد إضافي' : 'شحن رصيد Premium'}
+              </Text>
+            </Pressable>
+          )}
+
 
           {isHost && wantsPremium && !!premiumUnavailableReason && (
             <Text style={styles.tierWarningText}>{premiumUnavailableReason}</Text>
@@ -1310,6 +1492,23 @@ export default function RoleSelectionScreen({
         onClose={() => setTopPopup(null)}
       />
 
+      <PremiumStoreModal
+        visible={showPremiumStore}
+        onClose={() => setShowPremiumStore(false)}
+        authUser={authUser}
+        premiumWallet={premiumWallet}
+        walletLoading={walletLoading}
+        onRefreshPremiumWallet={onRefreshPremiumWallet}
+        onPurchasePackage={onPremiumPurchasePackage}
+        onRequireLogin={() => setShowAuthModal(true)}
+        afterPurchase={(result) => {
+          const nextCredits = Number(result?.wallet?.premiumGameCredits || 0);
+          if (nextCredits > 0) {
+            setContentTier('PREMIUM');
+          }
+        }}
+      />
+
       <AuthModal
         visible={showAuthModal}
         onClose={() => setShowAuthModal(false)}
@@ -1317,8 +1516,15 @@ export default function RoleSelectionScreen({
         onSignUp={onAuthSignUp}
         isAuthConfigured={isAuthConfigured}
         afterSuccess={async () => {
-          setContentTier('PREMIUM');
-          await onRefreshPremiumWallet?.();
+          const wallet = await onRefreshPremiumWallet?.();
+          const nextCredits = Number(wallet?.premiumGameCredits || premiumWallet?.premiumGameCredits || 0);
+
+          if (nextCredits > 0) {
+            setContentTier('PREMIUM');
+            return;
+          }
+
+          setShowPremiumStore(true);
         }}
       />
     </View>
@@ -1480,7 +1686,7 @@ modePillText: {
 
   roomCodeLabel: {
     color: '#A64A00',
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '900',
     writingDirection: 'rtl'
   },
@@ -1576,9 +1782,206 @@ modePillText: {
 
   displayNoticeText: {
     color: 'rgba(255,255,255,0.72)',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '900',
     textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  premiumStoreLayer: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 6000,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 18
+  },
+
+  premiumStoreBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.58)'
+  },
+
+  premiumStoreCard: {
+    width: '100%',
+    maxWidth: 390,
+    maxHeight: '92%',
+    borderRadius: 24,
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: NAVY,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.32,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 10000
+  },
+
+  premiumStoreScroll: {
+    width: '100%'
+  },
+
+  premiumStoreScrollContent: {
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 14,
+    gap: 8
+  },
+
+  premiumStoreIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    alignSelf: 'center',
+    backgroundColor: ORANGE_LIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2
+  },
+
+  premiumStoreTitle: {
+    color: WHITE,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  premiumStoreSubtitle: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  currentCreditsPill: {
+    minHeight: 38,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.28)',
+    backgroundColor: 'rgba(255,138,31,0.12)',
+    paddingHorizontal: 12,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8
+  },
+
+  currentCreditsText: {
+    color: WHITE,
+    fontSize: 12,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  premiumPackagesList: {
+    gap: 8
+  },
+
+  premiumPackageCard: {
+    minHeight: 68,
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10
+  },
+
+  packagePriceBadge: {
+    minWidth: 72,
+    minHeight: 34,
+    borderRadius: 999,
+    backgroundColor: ORANGE_LIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10
+  },
+
+  packagePriceText: {
+    color: NAVY,
+    fontSize: 12,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  packageTextBlock: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-end'
+  },
+
+  packageTitle: {
+    color: WHITE,
+    fontSize: 14,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  packageSubtitle: {
+    color: 'rgba(255,255,255,0.66)',
+    fontSize: 11,
+    fontWeight: '800',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    marginTop: 3
+  },
+
+  premiumStoreNote: {
+    color: 'rgba(255,255,255,0.64)',
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  premiumStoreActions: {
+    flexDirection: 'row-reverse',
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  premiumStoreGhostButton: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  premiumStoreGhostText: {
+    color: WHITE,
+    fontSize: 12,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  premiumStoreCloseButton: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 14,
+    backgroundColor: ORANGE_LIGHT,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  premiumStoreCloseText: {
+    color: NAVY,
+    fontSize: 12,
+    fontWeight: '900',
     writingDirection: 'rtl'
   },
 
@@ -1989,6 +2392,34 @@ packSelectedMark: {
     color: ORANGE_LIGHT,
     fontSize: 10,
     fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  premiumRechargeButton: {
+    alignSelf: 'flex-end',
+    minHeight: 34,
+    borderRadius: 999,
+    backgroundColor: ORANGE_LIGHT,
+    borderWidth: 1.2,
+    borderColor: 'rgba(8,23,53,0.28)',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    shadowColor: ORANGE_LIGHT,
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4
+  },
+
+  premiumRechargeButtonText: {
+    color: NAVY,
+    fontSize: 11,
+    fontWeight: '900',
+    textAlign: 'center',
     writingDirection: 'rtl'
   },
 
@@ -2717,7 +3148,7 @@ packSelectedMark: {
     flex: 1,
     flexShrink: 1,
     minWidth: 0,
-    minHeight: 40,
+    minHeight: 36,
     borderRadius: 15,
     backgroundColor: ORANGE_LIGHT,
     alignItems: 'center',

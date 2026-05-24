@@ -25,13 +25,13 @@ const PREMIUM_TEST_PACKAGES = {
     productId: 'premium_3',
     credits: 3,
     title: '3 ألعاب Premium',
-    priceLabel: '6 دنانير'
+    priceLabel: '5 دنانير'
   },
   premium_10: {
     productId: 'premium_10',
     credits: 10,
     title: '10 ألعاب Premium',
-    priceLabel: '20 دينار'
+    priceLabel: '15 دينار'
   }
 };
 
@@ -55,6 +55,8 @@ const supabase =
       })
     : null;
 
+let usedPremiumWordTableReadyPromise = null;
+
 function createPublicError(message) {
   const error = new Error(message);
   error.publicMessage = message;
@@ -73,34 +75,62 @@ function makeUsedWordId() {
   return `used_word_${Date.now()}_${crypto.randomBytes(8).toString('hex')}`;
 }
 
+function escapeSqlString(value) {
+  return String(value ?? '').replace(/'/g, "''");
+}
+
+function sqlText(value) {
+  return `'${escapeSqlString(value)}'`;
+}
+
+function sqlNullableText(value) {
+  const clean = value === null || value === undefined ? '' : String(value);
+  return clean ? sqlText(clean) : 'NULL';
+}
+
 async function ensureUsedPremiumWordTable(db = prisma) {
-  await db.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS "UsedPremiumWord" (
-      "id" TEXT PRIMARY KEY,
-      "userId" TEXT NOT NULL,
-      "packId" TEXT NOT NULL,
-      "normalizedText" TEXT NOT NULL,
-      "text" TEXT NOT NULL,
-      "gameId" TEXT,
-      "lobbyCode" TEXT,
-      "usedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )
-  `);
+  const run = async () => {
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "UsedPremiumWord" (
+        "id" TEXT PRIMARY KEY,
+        "userId" TEXT NOT NULL,
+        "packId" TEXT NOT NULL,
+        "normalizedText" TEXT NOT NULL,
+        "text" TEXT NOT NULL,
+        "gameId" TEXT,
+        "lobbyCode" TEXT,
+        "usedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
 
-  await db.$executeRawUnsafe(`
-    CREATE UNIQUE INDEX IF NOT EXISTS "UsedPremiumWord_userId_packId_normalizedText_key"
-    ON "UsedPremiumWord" ("userId", "packId", "normalizedText")
-  `);
+    await db.$executeRawUnsafe(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "UsedPremiumWord_userId_packId_normalizedText_key"
+      ON "UsedPremiumWord" ("userId", "packId", "normalizedText")
+    `);
 
-  await db.$executeRawUnsafe(`
-    CREATE INDEX IF NOT EXISTS "UsedPremiumWord_userId_packId_usedAt_idx"
-    ON "UsedPremiumWord" ("userId", "packId", "usedAt")
-  `);
+    await db.$executeRawUnsafe(`
+      CREATE INDEX IF NOT EXISTS "UsedPremiumWord_userId_packId_usedAt_idx"
+      ON "UsedPremiumWord" ("userId", "packId", "usedAt")
+    `);
 
-  await db.$executeRawUnsafe(`
-    CREATE INDEX IF NOT EXISTS "UsedPremiumWord_packId_normalizedText_idx"
-    ON "UsedPremiumWord" ("packId", "normalizedText")
-  `);
+    await db.$executeRawUnsafe(`
+      CREATE INDEX IF NOT EXISTS "UsedPremiumWord_packId_normalizedText_idx"
+      ON "UsedPremiumWord" ("packId", "normalizedText")
+    `);
+  };
+
+  if (db !== prisma) {
+    return run();
+  }
+
+  if (!usedPremiumWordTableReadyPromise) {
+    usedPremiumWordTableReadyPromise = run().catch((error) => {
+      usedPremiumWordTableReadyPromise = null;
+      throw error;
+    });
+  }
+
+  return usedPremiumWordTableReadyPromise;
 }
 
 function getDisplayName(authUser) {
@@ -304,9 +334,11 @@ async function markPremiumWordsUsed({
   words,
   gameId,
   lobbyCode
-}, db = prisma) {
+}, db = prisma, options = {}) {
   const cleanUserId = String(userId || '').trim();
   const cleanPackId = String(packId || '').trim();
+  const cleanGameId = gameId ? String(gameId) : '';
+  const cleanLobbyCode = lobbyCode ? String(lobbyCode) : '';
   const cleanWords = Array.isArray(words)
     ? words
         .map((word) => normalizeText(typeof word === 'string' ? word : word?.text))
@@ -317,46 +349,145 @@ async function markPremiumWordsUsed({
     return { count: 0 };
   }
 
-  await ensureUsedPremiumWordTable(db);
+  if (!options.skipEnsure) {
+    await ensureUsedPremiumWordTable();
+  }
 
   const seen = new Set();
-  let count = 0;
+  const rows = [];
 
   for (const text of cleanWords) {
     const normalizedText = normalizeWordKey(text);
     if (!normalizedText || seen.has(normalizedText)) continue;
 
     seen.add(normalizedText);
-
-    await db.$executeRaw`
-      INSERT INTO "UsedPremiumWord"
-        ("id", "userId", "packId", "normalizedText", "text", "gameId", "lobbyCode", "usedAt")
-      VALUES
-        (${makeUsedWordId()}, ${cleanUserId}, ${cleanPackId}, ${normalizedText}, ${text}, ${gameId ? String(gameId) : null}, ${lobbyCode ? String(lobbyCode) : null}, NOW())
-      ON CONFLICT ("userId", "packId", "normalizedText")
-      DO UPDATE SET
-        "text" = EXCLUDED."text",
-        "gameId" = EXCLUDED."gameId",
-        "lobbyCode" = EXCLUDED."lobbyCode",
-        "usedAt" = NOW()
-    `;
-
-    count += 1;
+    rows.push({
+      id: makeUsedWordId(),
+      userId: cleanUserId,
+      packId: cleanPackId,
+      normalizedText,
+      text,
+      gameId: cleanGameId,
+      lobbyCode: cleanLobbyCode
+    });
   }
 
-  return { count };
+  if (!rows.length) {
+    return { count: 0 };
+  }
+
+  const valuesSql = rows
+    .map((row) => `(${[
+      sqlText(row.id),
+      sqlText(row.userId),
+      sqlText(row.packId),
+      sqlText(row.normalizedText),
+      sqlText(row.text),
+      sqlNullableText(row.gameId),
+      sqlNullableText(row.lobbyCode),
+      'NOW()'
+    ].join(', ')})`)
+    .join(',\n        ');
+
+  await db.$executeRawUnsafe(`
+    INSERT INTO "UsedPremiumWord"
+      ("id", "userId", "packId", "normalizedText", "text", "gameId", "lobbyCode", "usedAt")
+    VALUES
+      ${valuesSql}
+    ON CONFLICT ("userId", "packId", "normalizedText")
+    DO UPDATE SET
+      "text" = EXCLUDED."text",
+      "gameId" = EXCLUDED."gameId",
+      "lobbyCode" = EXCLUDED."lobbyCode",
+      "usedAt" = NOW()
+  `);
+
+  return { count: rows.length };
 }
 
-async function consumePremiumGameCreditAndMarkWords(token, {
+async function reservePremiumGameCreditForAuthUser(authUser) {
+  if (!authUser?.id) {
+    throw createPublicError('جلسة تسجيل الدخول غير صالحة. سجل دخول مرة ثانية.');
+  }
+
+  const userId = String(authUser.id);
+  const email = authUser.email ? String(authUser.email).toLowerCase() : null;
+  const displayName = getDisplayName(authUser);
+
+  const user = await prisma.user.upsert({
+    where: { id: userId },
+    update: {
+      email,
+      displayName
+    },
+    create: {
+      id: userId,
+      email,
+      displayName
+    }
+  });
+
+  await prisma.premiumWallet.upsert({
+    where: { userId },
+    update: {},
+    create: {
+      userId,
+      premiumGameCredits: 0,
+      totalPurchasedCredits: 0,
+      totalConsumedCredits: 0
+    }
+  });
+
+  const result = await prisma.premiumWallet.updateMany({
+    where: {
+      userId,
+      premiumGameCredits: {
+        gt: 0
+      }
+    },
+    data: {
+      premiumGameCredits: { decrement: 1 },
+      totalConsumedCredits: { increment: 1 }
+    }
+  });
+
+  if (!result.count) {
+    throw createPublicError('رصيد Premium صفر. اشحن ألعاب Premium أولاً.');
+  }
+
+  const wallet = await prisma.premiumWallet.findUnique({
+    where: { userId }
+  });
+
+  return {
+    user,
+    wallet
+  };
+}
+
+async function markPremiumWordsUsedInBackground(payload) {
+  markPremiumWordsUsed(payload)
+    .catch((error) => {
+      console.warn('[premium-words] failed to mark used words:', error?.message || error);
+    });
+}
+
+
+async function consumePremiumGameCreditAndMarkWordsForAuthUser(authUser, {
   packId,
   words,
   gameId,
   lobbyCode
 } = {}) {
-  const authUser = await getAuthUserFromToken(token);
+  if (!authUser?.id) {
+    throw createPublicError('جلسة تسجيل الدخول غير صالحة. سجل دخول مرة ثانية.');
+  }
+
   const userId = String(authUser.id);
   const email = authUser.email ? String(authUser.email).toLowerCase() : null;
   const displayName = getDisplayName(authUser);
+
+  await ensureUsedPremiumWordTable();
 
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.upsert({
@@ -393,7 +524,7 @@ async function consumePremiumGameCreditAndMarkWords(token, {
       words,
       gameId,
       lobbyCode
-    }, tx);
+    }, tx, { skipEnsure: true });
 
     const updatedWallet = await tx.premiumWallet.update({
       where: { userId },
@@ -410,8 +541,16 @@ async function consumePremiumGameCreditAndMarkWords(token, {
   });
 }
 
+async function consumePremiumGameCreditAndMarkWords(token, options = {}) {
+  const authUser = await getAuthUserFromToken(token);
+  return consumePremiumGameCreditAndMarkWordsForAuthUser(authUser, options);
+}
 
 async function purchaseTestPremiumPackage(token, productId) {
+  if (String(process.env.ENABLE_TEST_PURCHASES || '').trim().toLowerCase() !== 'true') {
+    throw createPublicError('الشحن التجريبي متوقف حالياً. اشحن الرصيد من لوحة الأدمن أو اربط الدفع الحقيقي لاحقاً.');
+  }
+
   const pack = getPremiumTestPackage(productId);
 
   if (!pack) {
@@ -494,5 +633,8 @@ module.exports = {
   getUsedPremiumWordKeys,
   markPremiumWordsUsed,
   consumePremiumGameCreditAndMarkWords,
+  consumePremiumGameCreditAndMarkWordsForAuthUser,
+  reservePremiumGameCreditForAuthUser,
+  markPremiumWordsUsedInBackground,
   purchaseTestPremiumPackage
 };

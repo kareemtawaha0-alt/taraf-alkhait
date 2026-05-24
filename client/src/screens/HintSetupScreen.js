@@ -52,15 +52,15 @@ const PREMIUM_PACKAGES = [
     id: 'premium_3',
     credits: 3,
     title: '3 ألعاب Premium',
-    priceLabel: '6 دنانير',
-    subtitle: 'مناسبة لجلسة كاملة'
+    priceLabel: '5 دنانير',
+    subtitle: 'أوفر من شراء لعبة واحدة'
   },
   {
     id: 'premium_10',
     credits: 10,
     title: '10 ألعاب Premium',
-    priceLabel: '20 دينار',
-    subtitle: 'أفضل خيار للعيلة والشباب'
+    priceLabel: '15 دينار',
+    subtitle: 'أفضل قيمة للجلسات الطويلة'
   }
 ];
 
@@ -751,74 +751,80 @@ function PremiumStoreModal({
   return (
     <View style={styles.modalBackdrop} pointerEvents="auto">
       <Pressable style={styles.modalBackdropTap} onPress={onClose} />
-      <Pressable
-        style={styles.premiumStoreCard}
-        onPress={(event) => event.stopPropagation?.()}
-      >
-        <View style={styles.premiumStoreIcon}>
-          <MaterialCommunityIcons name="crown-outline" size={30} color={NAVY} />
-        </View>
 
-        <Text style={styles.modalTitle}>شحن ألعاب Premium</Text>
-        <Text style={styles.modalBody}>
-          اختر الباقة المناسبة. كل لعبة Premium تعني جلسة هنت بأسئلة Premium جديدة قدر الإمكان.
-        </Text>
+      <View style={styles.premiumStoreCard}>
+        <ScrollView
+          style={styles.premiumStoreScroll}
+          contentContainerStyle={styles.premiumStoreScrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
+        >
+          <View style={styles.premiumStoreIcon}>
+            <MaterialCommunityIcons name="crown-outline" size={26} color={NAVY} />
+          </View>
 
-        <View style={styles.currentCreditsPill}>
-          <MaterialCommunityIcons name="ticket-confirmation-outline" size={18} color={ORANGE_LIGHT} />
-          <Text style={styles.currentCreditsText}>
-            رصيدك الحالي: {walletLoading ? '...' : credits} ألعاب Premium
+          <Text style={styles.premiumStoreTitle}>شحن ألعاب Premium</Text>
+          <Text style={styles.premiumStoreSubtitle}>
+            اشحن رصيدك من نفس المكان. كل لعبة Premium تخصم رصيد واحد عند البداية.
           </Text>
-        </View>
 
-        <View style={styles.premiumPackagesList}>
-          {PREMIUM_PACKAGES.map((pack) => (
+          <View style={styles.currentCreditsPill}>
+            <MaterialCommunityIcons name="ticket-confirmation-outline" size={16} color={ORANGE_LIGHT} />
+            <Text style={styles.currentCreditsText}>
+              رصيدك الحالي: {walletLoading ? '...' : credits} ألعاب Premium
+            </Text>
+          </View>
+
+          <View style={styles.premiumPackagesList}>
+            {PREMIUM_PACKAGES.map((pack) => (
+              <Pressable
+                key={pack.id}
+                disabled={!!purchasingPackageId}
+                onPress={() => choosePackage(pack)}
+                style={({ pressed }) => [
+                  styles.premiumPackageCard,
+                  !!purchasingPackageId && styles.disabledSoft,
+                  pressed && !purchasingPackageId && styles.pressed
+                ]}
+              >
+                <View style={styles.packagePriceBadge}>
+                  <Text style={styles.packagePriceText}>
+                    {purchasingPackageId === pack.id ? 'جاري...' : pack.priceLabel}
+                  </Text>
+                </View>
+
+                <View style={styles.packageTextBlock}>
+                  <Text style={styles.packageTitle}>{pack.title}</Text>
+                  <Text style={styles.packageSubtitle}>{pack.subtitle}</Text>
+                </View>
+
+                <MaterialCommunityIcons name="chevron-left" size={22} color="rgba(255,255,255,0.72)" />
+              </Pressable>
+            ))}
+          </View>
+
+          <Text style={styles.premiumStoreNote}>
+            الدفع الحقيقي غير مربوط حالياً. حالياً اشحن الرصيد من لوحة الأدمن، ولا يوجد شحن تجريبي مجاني.
+          </Text>
+
+          <View style={styles.premiumStoreActions}>
             <Pressable
-              key={pack.id}
-              disabled={!!purchasingPackageId}
-              onPress={() => choosePackage(pack)}
-              style={({ pressed }) => [
-                styles.premiumPackageCard,
-                !!purchasingPackageId && styles.disabledSoft,
-                pressed && !purchasingPackageId && styles.pressed
-              ]}
+              onPress={onRefreshPremiumWallet}
+              style={({ pressed }) => [styles.premiumStoreGhostButton, pressed && styles.pressed]}
             >
-              <View style={styles.packagePriceBadge}>
-                <Text style={styles.packagePriceText}>
-                  {purchasingPackageId === pack.id ? 'جاري...' : pack.priceLabel}
-                </Text>
-              </View>
-
-              <View style={styles.packageTextBlock}>
-                <Text style={styles.packageTitle}>{pack.title}</Text>
-                <Text style={styles.packageSubtitle}>{pack.subtitle}</Text>
-              </View>
-
-              <MaterialCommunityIcons name="chevron-left" size={24} color="rgba(255,255,255,0.72)" />
+              <Text style={styles.premiumStoreGhostText}>تحديث الرصيد</Text>
             </Pressable>
-          ))}
-        </View>
 
-        <Text style={styles.premiumStoreNote}>
-          حالياً الشحن التجريبي من الأدمن. الدفع الحقيقي سنربطه لاحقاً بنفس هذه الباقات.
-        </Text>
-
-        <View style={styles.storeActionsRow}>
-          <Pressable
-            onPress={onRefreshPremiumWallet}
-            style={({ pressed }) => [styles.storeGhostButton, pressed && styles.pressed]}
-          >
-            <Text style={styles.storeGhostButtonText}>تحديث الرصيد</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={onClose}
-            style={({ pressed }) => [styles.storeCloseButton, pressed && styles.pressed]}
-          >
-            <Text style={styles.storeCloseButtonText}>إغلاق</Text>
-          </Pressable>
-        </View>
-      </Pressable>
+            <Pressable
+              onPress={onClose}
+              style={({ pressed }) => [styles.premiumStoreCloseButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.premiumStoreCloseText}>إغلاق</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </View>
     </View>
   );
 }
@@ -882,6 +888,7 @@ export default function HintSetupScreen({
   isAuthConfigured = false,
   onAuthSignIn,
   onAuthSignUp,
+  onPremiumPurchasePackage,
   onPremiumTestPurchase,
   onRefreshPremiumWallet,
   onStartHintGame,
@@ -1346,7 +1353,7 @@ export default function HintSetupScreen({
         premiumWallet={premiumWallet}
         walletLoading={walletLoading}
         onRefreshPremiumWallet={onRefreshPremiumWallet}
-        onPurchasePackage={onPremiumTestPurchase}
+        onPurchasePackage={onPremiumPurchasePackage || onPremiumTestPurchase}
         onRequireLogin={requestPremiumLogin}
         onClose={() => setShowPremiumStore(false)}
       />
@@ -1585,8 +1592,8 @@ const styles = StyleSheet.create({
     gap: 12
   },
   heroIcon: {
-    width: 58,
-    height: 58,
+    width: 50,
+    height: 50,
     borderRadius: 22,
     borderWidth: 1.4,
     borderColor: 'rgba(255,138,31,0.36)',
@@ -2124,14 +2131,32 @@ const styles = StyleSheet.create({
     elevation: 12
   },
   premiumStoreIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 22,
-    backgroundColor: WHITE,
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    alignSelf: 'center',
+    backgroundColor: ORANGE_LIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: 10
+    marginBottom: 2
+  },
+
+  premiumStoreTitle: {
+    color: WHITE,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  premiumStoreSubtitle: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl'
   },
   currentCreditsPill: {
     minHeight: 42,
@@ -2156,20 +2181,21 @@ const styles = StyleSheet.create({
     gap: 10
   },
   premiumPackageCard: {
-    minHeight: 72,
-    borderRadius: 20,
-    borderWidth: 1.1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    minHeight: 68,
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255,255,255,0.14)',
     backgroundColor: 'rgba(255,255,255,0.08)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 10,
-    padding: 12
+    gap: 10
   },
   packagePriceBadge: {
-    minWidth: 82,
-    minHeight: 44,
-    borderRadius: 16,
+    minWidth: 72,
+    minHeight: 34,
+    borderRadius: 999,
     backgroundColor: ORANGE_LIGHT,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2177,17 +2203,18 @@ const styles = StyleSheet.create({
   },
   packagePriceText: {
     color: NAVY,
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '900',
     writingDirection: 'rtl'
   },
   packageTextBlock: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'flex-end'
   },
   packageTitle: {
     color: WHITE,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '900',
     writingDirection: 'rtl',
     textAlign: 'right'
@@ -2210,38 +2237,39 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 12
   },
-  storeActionsRow: {
+  premiumStoreActions: {
     flexDirection: 'row-reverse',
-    gap: 9,
-    marginTop: 12
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  storeGhostButton: {
+  premiumStoreGhostButton: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 16,
+    minHeight: 38,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(255,255,255,0.16)',
     backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  storeGhostButtonText: {
+  premiumStoreGhostText: {
     color: WHITE,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '900',
     writingDirection: 'rtl'
   },
-  storeCloseButton: {
+  premiumStoreCloseButton: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 16,
-    backgroundColor: WHITE,
+    minHeight: 38,
+    borderRadius: 14,
+    backgroundColor: ORANGE_LIGHT,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  storeCloseButtonText: {
+  premiumStoreCloseText: {
     color: NAVY,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '900',
     writingDirection: 'rtl'
   },

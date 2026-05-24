@@ -45,15 +45,15 @@ const PREMIUM_PACKAGES = [
     id: 'premium_3',
     credits: 3,
     title: '3 ألعاب Premium',
-    priceLabel: '6 دنانير',
-    subtitle: 'للعبتين أو ثلاث جلسات مع الشباب'
+    priceLabel: '5 دنانير',
+    subtitle: 'أوفر من شراء لعبة واحدة'
   },
   {
     id: 'premium_10',
     credits: 10,
     title: '10 ألعاب Premium',
-    priceLabel: '20 دينار',
-    subtitle: 'أفضل خيار للجلسات والعائلات'
+    priceLabel: '15 دينار',
+    subtitle: 'أفضل قيمة للجلسات الطويلة'
   }
 ];
 
@@ -368,7 +368,7 @@ function PremiumStoreModal({
     if (!onPurchasePackage) {
       Alert.alert(
         'شحن Premium',
-        `اخترت: ${pack.title}\nالسعر المتوقع: ${pack.priceLabel}\n\nالدفع الحقيقي غير مربوط حالياً. للتجربة اشحن نفس الحساب من لوحة الأدمن.`
+        `اخترت: ${pack.title}\nالسعر المتوقع: ${pack.priceLabel}\n\nالدفع الحقيقي غير مربوط حالياً. حالياً اشحن نفس الحساب من لوحة الأدمن.`
       );
       return;
     }
@@ -509,6 +509,7 @@ export default function LobbyScreen({
   onAuthSignUp,
   onAuthSignOut,
   onRefreshPremiumWallet,
+  onPremiumPurchasePackage,
   onPremiumTestPurchase,
   onCreateRoom,
   onJoinRoom,
@@ -693,7 +694,7 @@ export default function LobbyScreen({
         premiumWallet={premiumWallet}
         walletLoading={walletLoading}
         onRefreshPremiumWallet={onRefreshPremiumWallet}
-        onPurchasePackage={onPremiumTestPurchase}
+        onPurchasePackage={onPremiumPurchasePackage || onPremiumTestPurchase}
         onRequireLogin={requireLoginForPremium}
         onClose={() => setShowPremiumStore(false)}
       />
