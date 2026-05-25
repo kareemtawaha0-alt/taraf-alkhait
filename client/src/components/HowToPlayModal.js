@@ -65,7 +65,7 @@ const HINT_STEPS = [
   {
     icon: 'trophy-outline',
     title: 'الفوز',
-    text: 'أول فريق يوصل 520 نقطة يفوز.'
+    text: 'للفريق ألاعلى نقاط يفوز '
   }
 ];
 

@@ -629,22 +629,49 @@ function CategorySelectCard({ category, selected, disabled, index, onPress, onIn
         pressed && !disabled && styles.pressed
       ]}
     >
-      {imageSource ? (
-        <Image source={imageSource} style={styles.categoryImage} resizeMode="cover" />
-      ) : (
-        <View style={styles.categoryFallback}>
-          <MaterialCommunityIcons
-            name={category.icon || 'cards-outline'}
-            size={38}
-            color={category.accent || ORANGE_LIGHT}
-          />
-          <Text numberOfLines={2} style={styles.categoryFallbackText}>
+      <View style={styles.setupCategoryInner}>
+        <View pointerEvents="none" style={styles.setupCategoryGlow} />
+        <View pointerEvents="none" style={styles.setupCategoryDots} />
+        <View pointerEvents="none" style={styles.setupCategoryArcLeft} />
+        <View pointerEvents="none" style={styles.setupCategoryArcRight} />
+
+        <View style={styles.setupCategoryArtArea}>
+          {imageSource ? (
+            <Image source={imageSource} style={styles.categoryImage} resizeMode="cover" />
+          ) : (
+            <View style={styles.categoryFallback}>
+              <MaterialCommunityIcons
+                name={category.icon || 'cards-outline'}
+                size={38}
+                color={category.accent || ORANGE_LIGHT}
+              />
+            </View>
+          )}
+        </View>
+
+        <View pointerEvents="none" style={styles.setupCategoryTitleBar}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.62}
+            style={styles.setupCategoryTitle}
+          >
             {category.title}
           </Text>
         </View>
-      )}
 
-      <View pointerEvents="none" style={styles.categoryShade} />
+        {category.comingSoon && (
+          <View pointerEvents="none" style={styles.soonBadge}>
+            <Text style={styles.soonBadgeText}>قريباً</Text>
+          </View>
+        )}
+
+        {disabled && !selected && !category.comingSoon && (
+          <View pointerEvents="none" style={styles.lockOverlay}>
+            <Text style={styles.lockText}>اخترت 6</Text>
+          </View>
+        )}
+      </View>
 
       {selected ? (
         <View style={styles.selectedMark}>
@@ -653,18 +680,6 @@ function CategorySelectCard({ category, selected, disabled, index, onPress, onIn
       ) : (
         <View style={styles.orderMark}>
           <Text style={styles.orderMarkText}>{index + 1}</Text>
-        </View>
-      )}
-
-      {category.comingSoon && (
-        <View pointerEvents="none" style={styles.soonBadge}>
-          <Text style={styles.soonBadgeText}>قريباً</Text>
-        </View>
-      )}
-
-      {disabled && !selected && !category.comingSoon && (
-        <View pointerEvents="none" style={styles.lockOverlay}>
-          <Text style={styles.lockText}>اخترت 6</Text>
         </View>
       )}
 
@@ -678,7 +693,9 @@ function CategorySelectCard({ category, selected, disabled, index, onPress, onIn
           styles.hiddenInfoButton,
           pressed && styles.hiddenInfoButtonPressed
         ]}
-      />
+      >
+        <Text style={styles.hiddenInfoButtonText}>i</Text>
+      </Pressable>
     </Pressable>
   );
 }
@@ -1128,7 +1145,7 @@ export default function HintSetupScreen({
 
             <View style={styles.targetBadge}>
               <MaterialCommunityIcons name="target" size={17} color={NAVY} />
-              <Text style={styles.targetText}>الفوز عند {HINT_TARGET_SCORE} نقطة</Text>
+              <Text style={styles.targetText}>الفوز للفريق ألاعلى نقاط عند نهاية اللعبة</Text>
             </View>
           </View>
 
@@ -1852,34 +1869,101 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     overflow: 'visible',
     position: 'relative',
-    backgroundColor: '#EAF5FF',
+    backgroundColor: 'transparent',
     shadowColor: '#020617',
     shadowOpacity: 0.15,
     shadowRadius: 9,
     shadowOffset: { width: 0, height: 5 },
     elevation: 4
   },
+  setupCategoryInner: {
+    flex: 1,
+    borderRadius: 22,
+    borderWidth: 2.5,
+    borderColor: '#061B3F',
+    backgroundColor: '#21008B',
+    overflow: 'hidden',
+    position: 'relative'
+  },
+  setupCategoryGlow: {
+    position: 'absolute',
+    top: -30,
+    left: -20,
+    width: 140,
+    height: 120,
+    borderRadius: 999,
+    backgroundColor: 'rgba(102,70,255,0.26)'
+  },
+  setupCategoryDots: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 58,
+    height: 58,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.045)'
+  },
+  setupCategoryArcLeft: {
+    position: 'absolute',
+    left: -24,
+    bottom: 47,
+    width: 80,
+    height: 50,
+    borderTopRightRadius: 52,
+    backgroundColor: 'rgba(113,58,255,0.36)'
+  },
+  setupCategoryArcRight: {
+    position: 'absolute',
+    right: -22,
+    bottom: 48,
+    width: 70,
+    height: 48,
+    borderTopLeftRadius: 50,
+    backgroundColor: 'rgba(113,58,255,0.28)'
+  },
+  setupCategoryArtArea: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: '#061527',
+    overflow: 'hidden'
+  },
   categoryImage: {
     width: '100%',
-    height: '100%',
-    borderRadius: 22
+    height: '100%'
+  },
+  setupCategoryTitleBar: {
+    height: 54,
+    backgroundColor: ORANGE,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8
+  },
+  setupCategoryTitle: {
+    color: WHITE,
+    fontSize: 23,
+    lineHeight: 30,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    textShadowColor: 'rgba(0,0,0,0.24)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 3
   },
   categoryShade: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 22,
-    backgroundColor: 'rgba(16,42,99,0.03)'
+    display: 'none'
   },
   categoryFallback: {
     flex: 1,
-    borderRadius: 22,
-    backgroundColor: '#EAF5FF',
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
     gap: 8
   },
   categoryFallbackText: {
-    color: NAVY,
+    color: WHITE,
     fontSize: 14,
     fontWeight: '900',
     textAlign: 'center',
@@ -1896,8 +1980,8 @@ const styles = StyleSheet.create({
   },
   selectedMark: {
     position: 'absolute',
-    top: -8,
-    right: -8,
+    top: -7,
+    right: -7,
     width: 42,
     height: 42,
     borderRadius: 999,
@@ -1906,52 +1990,72 @@ const styles = StyleSheet.create({
     borderColor: NAVY,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 9
+    elevation: 9,
+    zIndex: 30
   },
   orderMark: {
     position: 'absolute',
-    top: -7,
-    right: -7,
-    minWidth: 34,
-    height: 34,
+    top: -5,
+    right: -5,
+    minWidth: 28,
+    height: 28,
     borderRadius: 999,
-    backgroundColor: 'rgba(16,42,99,0.94)',
+    backgroundColor: 'rgba(16,42,99,0.96)',
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.58)',
+    borderColor: 'rgba(255,255,255,0.62)',
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    zIndex: 30
   },
   orderMarkText: {
     color: WHITE,
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '900'
   },
   hiddenInfoButton: {
     position: 'absolute',
-    top: -4,
-    left: -4,
-    width: 54,
-    height: 54,
+    top: -5,
+    left: -5,
+    width: 28,
+    height: 28,
     borderRadius: 999,
-    backgroundColor: 'transparent',
-    zIndex: 20
+    backgroundColor: '#096CE8',
+    borderWidth: 2,
+    borderColor: '#1AD7FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#020617',
+    shadowOpacity: 0.36,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 20,
+    zIndex: 50
+  },
+  hiddenInfoButtonText: {
+    color: WHITE,
+    fontSize: 16,
+    lineHeight: 18,
+    fontWeight: '900',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    textAlign: 'center'
   },
   hiddenInfoButtonPressed: {
-    backgroundColor: 'rgba(47,149,232,0.12)'
+    transform: [{ scale: 0.96 }]
   },
 
   soonBadge: {
     position: 'absolute',
     left: 8,
-    bottom: 8,
-    minHeight: 30,
+    bottom: 62,
+    minHeight: 28,
     borderRadius: 999,
-    backgroundColor: 'rgba(16,42,99,0.90)',
+    backgroundColor: 'rgba(16,42,99,0.92)',
     borderWidth: 1.2,
     borderColor: 'rgba(255,255,255,0.42)',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10
+    paddingHorizontal: 10,
+    zIndex: 28
   },
   soonBadgeText: {
     color: WHITE,
@@ -1961,11 +2065,16 @@ const styles = StyleSheet.create({
   },
 
   lockOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     borderRadius: 20,
     backgroundColor: 'rgba(16,42,99,0.30)',
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    zIndex: 25
   },
   lockText: {
     color: WHITE,
@@ -1978,6 +2087,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(16,42,99,0.86)',
     overflow: 'hidden'
   },
+
   rulesBox: {
     flexDirection: 'row-reverse',
     flexWrap: 'wrap',

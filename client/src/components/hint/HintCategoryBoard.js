@@ -194,22 +194,35 @@ function CategoryCard({
           pressed && !isDisabled && styles.pressed
         ]}
       >
-        {imageSource ? (
-          <Image
-            source={imageSource}
-            style={[styles.cardImage, isPhone && styles.cardImagePhone]}
-            resizeMode={isPhone ? 'contain' : 'cover'}
-          />
-        ) : (
-          <View style={[styles.missingImage, isPhone && styles.missingImagePhone]}>
-            <MaterialCommunityIcons
-              name={option.icon || 'cards-outline'}
-              size={isPhone ? 22 : 38}
-              color={option.accent || ORANGE_LIGHT}
+        <View style={[styles.cardArtArea, isPhone && styles.cardArtAreaPhone]}>
+          {imageSource ? (
+            <Image
+              source={imageSource}
+              style={[styles.cardImage, isPhone && styles.cardImagePhone]}
+              resizeMode="cover"
             />
-            <Text numberOfLines={2} style={[styles.missingText, isPhone && styles.missingTextPhone]}>{option.title}</Text>
-          </View>
-        )}
+          ) : (
+            <View style={[styles.missingImage, isPhone && styles.missingImagePhone]}>
+              <MaterialCommunityIcons
+                name={option.icon || 'cards-outline'}
+                size={isPhone ? 22 : 38}
+                color={option.accent || ORANGE_LIGHT}
+              />
+              <Text numberOfLines={2} style={[styles.missingText, isPhone && styles.missingTextPhone]}>{option.title}</Text>
+            </View>
+          )}
+        </View>
+
+        <View pointerEvents="none" style={[styles.cardTitleBar, isPhone && styles.cardTitleBarPhone]}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.72}
+            style={[styles.cardTitleText, isPhone && styles.cardTitleTextPhone]}
+          >
+            {option.title}
+          </Text>
+        </View>
 
         {isComingSoon && (
           <View pointerEvents="none" style={[styles.comingSoonBadge, isPhone && styles.comingSoonBadgePhone]}>
@@ -470,15 +483,63 @@ const styles = StyleSheet.create({
     backgroundColor: '#EAF5FF'
   },
 
+  cardArtArea: {
+    width: '100%',
+    flex: 1,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    backgroundColor: '#061527',
+    overflow: 'hidden'
+  },
+
+  cardArtAreaPhone: {
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16
+  },
+
   cardImage: {
     width: '100%',
-    height: '100%',
-    borderRadius: 24
+    height: '100%'
   },
 
   cardImagePhone: {
-    borderRadius: 16,
     backgroundColor: '#EAF5FF'
+  },
+
+  cardTitleBar: {
+    minHeight: 58,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    backgroundColor: '#FF4B00',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    borderTopWidth: 1.2,
+    borderTopColor: 'rgba(255,255,255,0.14)'
+  },
+
+  cardTitleBarPhone: {
+    minHeight: 32,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+    paddingHorizontal: 3
+  },
+
+  cardTitleText: {
+    color: WHITE,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    textShadowColor: 'rgba(0,0,0,0.24)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2
+  },
+
+  cardTitleTextPhone: {
+    fontSize: 10.5,
+    lineHeight: 13
   },
 
   missingImage: {
