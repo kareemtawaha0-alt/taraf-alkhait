@@ -765,7 +765,7 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
         {isContact && (
           <View style={styles.topPopupValueBox}>
             <Text style={styles.topPopupValueLabel}>الإيميل</Text>
-            <Text selectable style={styles.topPopupLink}>kareemtawaha0@gmail.com</Text>
+            <Text selectable style={styles.topPopupLink}>tarafalkhayt@gmail.com</Text>
           </View>
         )}
 
@@ -1074,9 +1074,9 @@ export default function HintGameScreen({
 
   const openSupportEmail = async () => {
     try {
-      await Linking.openURL('mailto:kareemtawaha0@gmail.com?subject=تواصل من لعبة طرف الخيط');
+      await Linking.openURL('mailto:tarafalkhayt@gmail.com?subject=تواصل من لعبة طرف الخيط');
     } catch (error) {
-      Alert.alert('تواصل معنا', 'راسلنا على الإيميل:\nkareemtawaha0@gmail.com');
+      Alert.alert('تواصل معنا', 'راسلنا على الإيميل:\ntarafalkhayt@gmail.com');
     }
   };
 

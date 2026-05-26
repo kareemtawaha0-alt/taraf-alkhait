@@ -57,6 +57,19 @@ const PREMIUM_PACKAGES = [
   }
 ];
 
+const LEGAL_LINKS = [
+  { label: 'الخصوصية', path: '/privacy.html' },
+  { label: 'الشروط', path: '/terms.html' },
+  { label: 'الاسترداد', path: '/refund-policy.html' },
+  { label: 'تواصل معنا', path: '/contact.html' }
+];
+
+function openLegalPage(path) {
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    window.open(`${window.location.origin}${path}`, '_blank', 'noopener,noreferrer');
+  }
+}
+
 function Field({
   label,
   value,
@@ -669,9 +682,26 @@ export default function LobbyScreen({
             </Text>
           </View>
 
-          <Text style={styles.footer}>
-            Copyright 2026 Taraf alkhayt- All Rights Reserved ©.
-          </Text>
+          <View style={styles.legalFooter}>
+            <View style={styles.legalLinksRow}>
+              {LEGAL_LINKS.map((item) => (
+                <Pressable
+                  key={item.path}
+                  onPress={() => openLegalPage(item.path)}
+                  style={({ pressed }) => [
+                    styles.legalLinkButton,
+                    pressed && styles.buttonPressed
+                  ]}
+                >
+                  <Text style={styles.legalLinkText}>{item.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <Text style={styles.footer}>
+              Copyright 2026 Taraf alkhayt- All Rights Reserved ©.
+            </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -1334,10 +1364,42 @@ iconBox: {
     fontWeight: '700'
   },
 
+  legalFooter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 28,
+    gap: 10
+  },
+
+  legalLinksRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8
+  },
+
+  legalLinkButton: {
+    minHeight: 34,
+    borderRadius: 999,
+    backgroundColor: 'rgba(16,42,99,0.86)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12
+  },
+
+  legalLinkText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
   footer: {
     color: 'rgba(16,42,99,0.78)',
     textAlign: 'center',
-    marginTop: 28,
     fontSize: 13,
     fontWeight: '700'
   }

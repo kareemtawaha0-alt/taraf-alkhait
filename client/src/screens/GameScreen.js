@@ -259,7 +259,7 @@ function TopBarPopup({ type, lobbyCode, onClose, onShare, onContact }) {
         {isContact && (
           <View style={styles.topPopupValueBox}>
             <Text style={styles.topPopupValueLabel}>الإيميل</Text>
-            <Text selectable style={styles.topPopupLink}>kareemtawaha0@gmail.com</Text>
+            <Text selectable style={styles.topPopupLink}>tarafalkhayt@gmail.com</Text>
           </View>
         )}
 
@@ -575,7 +575,7 @@ return;
   };
 
   const contactSupport = () => {
-    Linking.openURL('mailto:kareemtawaha0@gmail.com?subject=تواصل من لعبة طرف الخيط').catch(() => {});
+    Linking.openURL('mailto:tarafalkhayt@gmail.com?subject=تواصل من لعبة طرف الخيط').catch(() => {});
   };
 
   return (
