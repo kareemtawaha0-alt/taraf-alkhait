@@ -180,7 +180,7 @@ function TopBarPopup({ type, lobbyCode, onClose, onShare, onContact }) {
     ? 'مشاركة الدعوة'
     : isContact
       ? 'تواصل معنا'
-      : 'طريقة لعب كلمة';
+      : 'طريقة لعب كود نيمز';
 
   const subtitle = isShare
     ? 'انسخ الكود أو شارك الرابط مع اللاعبين.'
@@ -602,7 +602,7 @@ return;
               color={NAVY}
             />
             <Text style={styles.modePillText}>
-              {isDisplayMode ? 'كلمة · شاشة عرض' : 'كلمة'}
+              {isDisplayMode ? 'كود نيمز · شاشة عرض' : 'كود نيمز'}
             </Text>
           </View>
         </View>

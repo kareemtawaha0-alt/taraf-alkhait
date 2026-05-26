@@ -277,7 +277,7 @@ function TopBarPopup({ type, lobbyCode, onClose, onShare, onContact }) {
     ? 'مشاركة الدعوة'
     : isContact
       ? 'تواصل معنا'
-      : 'طريقة لعب كلمة';
+      : 'طريقة لعب كود نيمز';
 
   const subtitle = isShare
     ? 'انسخ الكود أو شارك الرابط مع اللاعبين.'
@@ -586,7 +586,7 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
         </Text>
 
         <Text style={styles.authModalSubtitle}>
-          سجّل دخولك حتى تستخدم Premium من نفس الرصيد في كلمة وهنت.
+          سجّل دخولك حتى تستخدم Premium من نفس الرصيد في كود نيمز و راس براس.
         </Text>
 
         {mode === 'signup' && (
@@ -825,7 +825,7 @@ function AccountMiniCard({ authUser, premiumCredits, walletLoading, onRefreshPre
             ? walletLoading
               ? 'جاري تحديث رصيد Premium...'
               : `رصيد Premium: ${Number(premiumCredits || 0)}`
-            : 'سجل دخول من اللوبي حتى تستخدم Premium.'}
+            : 'سجل دخول حتى تستخدم Premium.'}
         </Text>
       </View>
 

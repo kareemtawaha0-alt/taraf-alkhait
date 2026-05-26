@@ -676,7 +676,7 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
     ? 'مشاركة الدعوة'
     : isContact
       ? 'تواصل معنا'
-      : 'طريقة لعب هنت';
+      : 'طريقة لعب راس براس';
 
   const subtitle = isShare
     ? 'انسخ الكود أو شارك الرابط مع اللاعبين.'

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -159,15 +159,15 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
     ? 'مشاركة الدعوة'
     : isContact
       ? 'تواصل معنا'
-      : 'طريقة لعب هنت';
+      : 'طريقة لعب راس براس';
 
   const subtitle = isShare
     ? 'انسخ الكود أو شارك الرابط مع اللاعبين.'
     : isContact
       ? 'راسلنا بأي مشكلة أو اقتراح على الإيميل.'
       : isGame
-        ? 'شرح سريع لطريقة اللعب داخل جولة هنت.'
-        : 'شرح سريع لتجهيز لعبة هنت قبل البداية.';
+        ? 'شرح سريع لطريقة اللعب داخل جولة راس براس.'
+        : 'شرح سريع لتجهيز لعبة راس براس قبل البداية.';
 
   const rules = isGame
     ? [
@@ -494,9 +494,13 @@ function AuthModal({
           {mode === 'signup' ? 'إنشاء حساب' : 'تسجيل الدخول'}
         </Text>
 
-        <Text style={styles.modalBody}>
-          سجل دخولك هون مباشرة عشان تستخدم Premium بدون ما ترجع للوبي.
-        </Text>
+    <Text style={styles.authModalSmallTitle}>
+  تسجيل دخول
+</Text>
+
+<Text style={[styles.modalBody, styles.authModalBodyWhite]}>
+  سجّل دخولك حتى تستخدم Premium من نفس الرصيد في كود نيمز و راس براس.
+</Text>
 
         {mode === 'signup' && (
           <AuthField
@@ -751,7 +755,7 @@ function PremiumStoreModal({
       const nextCredits = Number(result?.wallet?.premiumGameCredits ?? 0);
 
       Alert.alert(
-        'تم الشحن التجريبي',
+        'تم الشحن',
         `تمت إضافة ${pack.credits} ألعاب Premium لحسابك.\nرصيدك الحالي: ${nextCredits} ألعاب Premium.`
       );
 
@@ -879,7 +883,7 @@ function AccountMiniCard({ authUser, premiumCredits, walletLoading, onRefreshPre
             ? walletLoading
               ? 'جاري تحديث رصيد Premium...'
               : `رصيد Premium: ${Number(premiumCredits || 0)}`
-            : 'سجل دخول من اللوبي حتى تستخدم Premium.'}
+            : 'سجل دخول حتى تستخدم Premium.'}
         </Text>
       </View>
 
@@ -964,6 +968,8 @@ export default function HintSetupScreen({
   const [shareInfo, setShareInfo] = useState(null);
   const [showContactInfo, setShowContactInfo] = useState(false);
   const [topPopup, setTopPopup] = useState(null);
+  const [isStartingGame, setIsStartingGame] = useState(false);
+  const startResetTimerRef = useRef(null);
 
   const premiumCredits = Number(premiumWallet?.premiumGameCredits || 0);
   const premiumUnavailableReason = contentTier === 'PREMIUM'
@@ -983,6 +989,14 @@ export default function HintSetupScreen({
     setPendingPremiumAfterLogin(false);
     onRefreshPremiumWallet?.();
   }, [authUser, pendingPremiumAfterLogin, onRefreshPremiumWallet]);
+
+  useEffect(() => {
+    return () => {
+      if (startResetTimerRef.current) {
+        clearTimeout(startResetTimerRef.current);
+      }
+    };
+  }, []);
 
   const getInviteData = () => {
     const lobbyCode = String(game?.lobbyCode || '').trim();
@@ -1321,23 +1335,39 @@ export default function HintSetupScreen({
             <View style={styles.bottomRow}>
               <View style={styles.bottomItem}>
                 <AppButton
-                  title="ابدأ اللعبة"
+                  title={isStartingGame ? 'جاري تحميل اللعبة...' : 'ابدأ اللعبة'}
                   variant="navy"
-                  disabled={!canStart}
+                  disabled={!canStart || isStartingGame}
                   onPress={() => {
                     if (premiumUnavailableReason) {
                       Alert.alert('Premium', premiumUnavailableReason);
                       return;
                     }
 
-                    onStartHintGame({
-                      gameName,
-                      redTeamName,
-                      blueTeamName,
-                      selectedCategories,
-                      selectedCategoryIds: selectedCategories,
-                      contentTier
-                    });
+                    setIsStartingGame(true);
+
+                    try {
+                      onStartHintGame({
+                        gameName,
+                        redTeamName,
+                        blueTeamName,
+                        selectedCategories,
+                        selectedCategoryIds: selectedCategories,
+                        contentTier
+                      });
+
+                      if (startResetTimerRef.current) {
+                        clearTimeout(startResetTimerRef.current);
+                      }
+
+                      startResetTimerRef.current = setTimeout(() => {
+                        setIsStartingGame(false);
+                        startResetTimerRef.current = null;
+                      }, 8000);
+                    } catch (error) {
+                      setIsStartingGame(false);
+                      Alert.alert('تنبيه', error?.message || 'تعذر بدء اللعبة.');
+                    }
                   }}
                 />
               </View>
@@ -1772,21 +1802,27 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     marginTop: 2
   },
-  fieldsGrid: {
-    flexDirection: 'row-reverse',
-    alignItems: 'flex-start',
-    gap: 12,
-    justifyContent: 'space-between',
-    width: '100%'
-  },
-  fieldBlock: {
-    flex: 1,
-    minWidth: 220,
-    gap: 6
-  },
-  gameNameField: {
-    flex: 1.08
-  },
+fieldsGrid: {
+  flexDirection: 'row-reverse',
+  flexWrap: 'wrap',
+  alignItems: 'flex-start',
+  gap: 12,
+  justifyContent: 'space-between',
+  width: '100%'
+},
+
+fieldBlock: {
+  flexGrow: 1,
+  flexShrink: 1,
+  flexBasis: 220,
+  minWidth: 220,
+  maxWidth: '100%',
+  gap: 6
+},
+
+gameNameField: {
+  flexGrow: 1.08
+},
   fieldLabel: {
     color: 'rgba(255,255,255,0.80)',
     fontSize: 13,
@@ -1841,6 +1877,14 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     writingDirection: 'rtl'
   },
+  authModalSmallTitle: {
+  color: '#FFFFFF',
+  fontSize: 22,
+  fontWeight: '900',
+  textAlign: 'center',
+  writingDirection: 'rtl',
+  marginBottom: 4
+},
   counterPill: {
     minWidth: 66,
     minHeight: 38,
@@ -2167,6 +2211,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     writingDirection: 'rtl'
   },
+  
   modalComingSoon: {
     minHeight: 30,
     borderRadius: 999,
@@ -2290,6 +2335,9 @@ const styles = StyleSheet.create({
   premiumPackagesList: {
     gap: 10
   },
+  authModalBodyWhite: {
+  color: '#FFFFFF'
+},
   premiumPackageCard: {
     minHeight: 68,
     borderRadius: 18,

@@ -86,7 +86,7 @@ export default function HowToPlayModal({ visible, onClose, mode = GAME_TYPES.COD
           </Pressable>
 
           <View style={styles.titleBlock}>
-            <Text style={styles.title}>كيف نلعب {isHint ? 'هنت؟' : 'كلمة؟'}</Text>
+            <Text style={styles.title}>كيف نلعب {isHint ? 'راس براس؟' : 'كود نيمز؟'}</Text>
             <Text style={styles.subtitle}>
               {isHint ? 'جلسة تلميحات ونقاط' : 'شرح سريع قبل بداية الجولة'}
             </Text>

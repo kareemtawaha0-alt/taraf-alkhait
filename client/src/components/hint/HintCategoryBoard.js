@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
 
   cardPhone: {
     width: '100%',
-    height: 146,
+    height: 250,
     borderRadius: 16,
     backgroundColor: '#EAF5FF'
   },

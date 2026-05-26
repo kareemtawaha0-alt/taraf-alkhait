@@ -69,7 +69,7 @@ export default function HuntHero({
 <View style={styles.logoLockup}>
   <Text style={styles.logoArabic}>طرف الخيط</Text>
   <View style={styles.logoUnderline} />
-  <Text style={styles.logoEnglish}>هنت</Text>
+  <Text style={styles.logoEnglish}>راس براس</Text>
   <Text style={styles.logoTagline}>كل تلميح يقرّبكم من طرف الخيط</Text>
 </View>
 

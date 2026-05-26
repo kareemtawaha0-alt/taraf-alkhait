@@ -14,9 +14,32 @@ import HintSetupScreen from './src/screens/HintSetupScreen';
 import HintGameScreen from './src/screens/HintGameScreen';
 import { leaveVoiceSession } from './src/services/voiceSession';
 import { supabase, isSupabaseConfigured } from './src/services/supabaseClient';
+import { Asset } from 'expo-asset';
+import { CATEGORY_IMAGES } from './src/assets/categories';
 
 
 const SESSION_KEY = 'almokhber.session.v1';
+
+let categoryImagesPreloadStarted = false;
+
+async function preloadCategoryImagesInBackground() {
+  if (categoryImagesPreloadStarted) return;
+
+  categoryImagesPreloadStarted = true;
+
+  try {
+    const images = Array.from(
+      new Set(Object.values(CATEGORY_IMAGES).filter(Boolean))
+    );
+
+    await Promise.all(
+      images.map((image) => Asset.fromModule(image).downloadAsync())
+    );
+  } catch (error) {
+    console.warn('[category-images-preload] failed:', error?.message || error);
+  }
+}
+
 
 function getAuthDisplayName(user) {
   return (
@@ -67,6 +90,14 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(false);
   const [premiumWallet, setPremiumWallet] = useState(null);
   const [walletLoading, setWalletLoading] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      preloadCategoryImagesInBackground();
+    }, 1800);
+
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     nicknameRef.current = nickname;

@@ -20,14 +20,14 @@ import HowToPlayModal from '../components/HowToPlayModal';
 const GAME_OPTIONS = [
   {
     id: GAME_TYPES.CODENAMES,
-    title: 'كلمة',
-    subtitle: 'اللعبة الأصلية',
+    title: 'كود نيمز',
+    subtitle: 'تلميح وتحدي',
     icon: 'cards-outline'
   },
   {
     id: GAME_TYPES.HINT,
-    title: 'هنت',
-    subtitle: 'تلميحات ونقاط',
+    title: 'راس براس',
+    subtitle: 'اسئلة ونقاط',
     icon: 'lightbulb-on-outline'
   }
 ];
@@ -180,7 +180,7 @@ function AuthStatusCard({ authUser, authLoading, premiumWallet, walletLoading, i
             ? walletLoading
               ? 'جاري تحميل رصيد Premium...'
               : `رصيدك: ${Number(premiumWallet?.premiumGameCredits || 0)} ألعاب Premium`
-            : 'تقدر تلعب مجاناً الآن، وتسجيل الدخول اختياري للبريميوم لاحقاً.'}
+            : 'تقدر تلعب مجاناً الآن، وتسجيل الدخول للبريميوم .'}
         </Text>
       </View>
 
