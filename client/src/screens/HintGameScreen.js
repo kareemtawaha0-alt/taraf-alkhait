@@ -138,6 +138,66 @@ const HINT_CHALLENGES = SHARED_HINT_CHALLENGES || {
   WORD_BY_WORD: 'WORD_BY_WORD'
 };
 
+const HINT_POWER_UPS = {
+  DOUBLE: 'DOUBLE',
+  PIT: 'PIT',
+  FRIEND: 'FRIEND',
+  STEAL: 'STEAL'
+};
+
+const HINT_POWER_UP_LIMIT = 3;
+
+function getPowerUpLabel(type) {
+  if (type === HINT_POWER_UPS.DOUBLE) return 'تدبيل النقاط';
+  if (type === HINT_POWER_UPS.PIT) return 'حفرة';
+  if (type === HINT_POWER_UPS.FRIEND) return 'مساعدة صديق';
+  if (type === HINT_POWER_UPS.STEAL) return 'سرقة الدور';
+  return '';
+}
+
+function getPowerUpIcon(type) {
+  if (type === HINT_POWER_UPS.DOUBLE) return '×2';
+  if (type === HINT_POWER_UPS.PIT) return '↑↓';
+  if (type === HINT_POWER_UPS.FRIEND) return '🤝';
+  if (type === HINT_POWER_UPS.STEAL) return '🪝';
+  return '؟';
+}
+
+function getPowerUpAccent(type) {
+  if (type === HINT_POWER_UPS.DOUBLE) return '#FFD166';
+  if (type === HINT_POWER_UPS.PIT) return '#22C55E';
+  if (type === HINT_POWER_UPS.FRIEND) return '#38BDF8';
+  if (type === HINT_POWER_UPS.STEAL) return '#C084FC';
+  return '#FF8A1F';
+}
+
+function getPowerUpMaterialIcon(type) {
+  if (type === HINT_POWER_UPS.FRIEND) return 'account-heart-outline';
+  if (type === HINT_POWER_UPS.STEAL) return 'swap-horizontal-bold';
+  return null;
+}
+
+function getTeamPowerUpState(powerUps, team) {
+  const state = powerUps?.[team] || {};
+  const used = state.used || {};
+
+  return {
+    used: {
+      [HINT_POWER_UPS.DOUBLE]: used[HINT_POWER_UPS.DOUBLE] === true,
+      [HINT_POWER_UPS.PIT]: used[HINT_POWER_UPS.PIT] === true,
+      [HINT_POWER_UPS.FRIEND]: used[HINT_POWER_UPS.FRIEND] === true,
+      [HINT_POWER_UPS.STEAL]: used[HINT_POWER_UPS.STEAL] === true
+    },
+    usedCount: Number(state.usedCount || 0)
+  };
+}
+
+function isFriendPowerUpLocked(powerUps, team) {
+  const state = getTeamPowerUpState(powerUps, team);
+  return !state.used[HINT_POWER_UPS.FRIEND] && state.usedCount >= HINT_POWER_UP_LIMIT;
+}
+
+
 
 
 
@@ -633,6 +693,148 @@ function MissingLineupBoard({ promptItems = [], accent = DS.gold }) {
   );
 }
 
+
+function CurrentPowerUpNotice({ powerUp, game }) {
+  if (!powerUp?.type) return null;
+
+  const label = getPowerUpLabel(powerUp.type);
+  const icon = getPowerUpIcon(powerUp.type);
+  const owner = teamName(game, powerUp.team);
+
+  return (
+    <View style={styles.currentPowerNotice}>
+      <View style={styles.currentPowerIcon}>
+        <Text style={styles.currentPowerIconText}>{icon}</Text>
+      </View>
+
+      <View style={styles.currentPowerTextBlock}>
+        <Text style={styles.currentPowerTitle}>وسيلة مفعلة · {label}</Text>
+        <Text style={styles.currentPowerSub}>{owner}</Text>
+      </View>
+    </View>
+  );
+}
+
+function FriendPowerUpButton({ game, hint, disabled, onPress }) {
+  const currentTurn = game.currentTurn;
+  const state = getTeamPowerUpState(hint.powerUps, currentTurn);
+  const used = state.used[HINT_POWER_UPS.FRIEND] === true;
+  const locked = isFriendPowerUpLocked(hint.powerUps, currentTurn);
+  const hasCurrentPower = !!hint.currentPowerUp?.type;
+  const canUse =
+    !disabled &&
+    hint.phase === HINT_PHASES.QUESTION_ACTIVE &&
+    !used &&
+    !locked &&
+    !hasCurrentPower;
+
+  return (
+    <View style={styles.friendPowerWrap}>
+      <Pressable
+        disabled={!canUse}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.friendPowerButton,
+          !canUse && styles.friendPowerButtonDisabled,
+          pressed && canUse && styles.pressed
+        ]}
+      >
+        <MaterialCommunityIcons name="handshake-outline" size={19} color={canUse ? '#102A63' : 'rgba(255,255,255,0.55)'} />
+        <Text style={[styles.friendPowerButtonText, !canUse && styles.friendPowerButtonTextDisabled]}>
+          {used ? 'مساعدة صديق مستخدمة' : locked ? 'مساعدة صديق مغلقة' : hasCurrentPower ? 'وسيلة مفعلة لهذا السؤال' : 'مساعدة صديق'}
+        </Text>
+      </Pressable>
+
+      <Text style={styles.friendPowerHint}>
+        تستخدم أثناء السؤال فقط ولا تغيّر النقاط.
+      </Text>
+    </View>
+  );
+}
+
+function QuestionPowerMiniIconContent({ type }) {
+  const accent = getPowerUpAccent(type);
+  const materialIcon = getPowerUpMaterialIcon(type);
+
+  if (type === HINT_POWER_UPS.DOUBLE) {
+    return <Text style={[styles.questionPowerMiniText, { color: accent }]}>×2</Text>;
+  }
+
+  if (type === HINT_POWER_UPS.PIT) {
+    return (
+      <View style={styles.questionPowerPitIcon}>
+        <Text style={[styles.questionPowerArrow, { color: '#22C55E' }]}>↑</Text>
+        <Text style={[styles.questionPowerArrow, { color: '#EF4444' }]}>↓</Text>
+      </View>
+    );
+  }
+
+  return (
+    <MaterialCommunityIcons
+      name={materialIcon || 'star-four-points-outline'}
+      size={18}
+      color={accent}
+    />
+  );
+}
+
+function QuestionPowerMiniButton({ type, onPress, disabled = false, active = false }) {
+  const accent = getPowerUpAccent(type);
+  const canPress = typeof onPress === 'function' && !disabled;
+
+  return (
+    <Pressable
+      disabled={!canPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.questionPowerMiniButton,
+        { borderColor: `${accent}70`, backgroundColor: `${accent}20` },
+        active && [styles.questionPowerMiniActive, { borderColor: accent }],
+        !canPress && !active && styles.questionPowerMiniDisabled,
+        pressed && canPress && styles.pressed
+      ]}
+    >
+      <QuestionPowerMiniIconContent type={type} />
+    </Pressable>
+  );
+}
+
+function QuestionPowerIcons({ game, hint, disabled, onFriendPress }) {
+  const currentTurn = game.currentTurn;
+  const activePowerUp = hint.currentPowerUp || null;
+  const activeType = activePowerUp?.type || null;
+  const state = getTeamPowerUpState(hint.powerUps, currentTurn);
+  const friendUsed = state.used[HINT_POWER_UPS.FRIEND] === true;
+  const friendLocked = isFriendPowerUpLocked(hint.powerUps, currentTurn);
+  const canUseFriend =
+    !disabled &&
+    hint.phase === HINT_PHASES.QUESTION_ACTIVE &&
+    !friendUsed &&
+    !friendLocked &&
+    !activeType;
+
+  if (!activeType && !canUseFriend) return null;
+
+  return (
+    <View pointerEvents="box-none" style={styles.questionPowerIconsWrap}>
+      {activeType && (
+        <QuestionPowerMiniButton
+          type={activeType}
+          active
+        />
+      )}
+
+      {canUseFriend && (
+        <QuestionPowerMiniButton
+          type={HINT_POWER_UPS.FRIEND}
+          onPress={onFriendPress}
+        />
+      )}
+    </View>
+  );
+}
+
+
 function BottomActionButton({ title, icon, variant = 'navy', onPress }) {
   const isGhost = variant === 'ghost';
 
@@ -983,6 +1185,11 @@ export default function HintGameScreen({
     : fixedChallengePoints !== null
       ? fixedChallengePoints
       : (boardSelectionPoints || timedChallengePoints);
+  const activePowerUp = hint.currentPowerUp || null;
+  const effectiveCurrentPoints =
+    activePowerUp?.type === HINT_POWER_UPS.DOUBLE && activePowerUp?.team === game.currentTurn
+      ? currentPoints * 2
+      : currentPoints;
   const visibleHints = isClassicHint ? (question?.hints || []) : [];
   const promptItems = question?.promptItems || [];
   const qrItems = question?.qrItems || [];
@@ -1085,10 +1292,10 @@ export default function HintGameScreen({
   };
 
   useEffect(() => {
-    setSelectedPoints(currentPoints);
+    setSelectedPoints(effectiveCurrentPoints);
     setSelectedTeam(null);
     setReverseOutcome(null);
-  }, [game.id, hint.phase, question?.id, currentPoints]);
+  }, [game.id, hint.phase, question?.id, effectiveCurrentPoints]);
 
   const boardCompleted = Number(hint.board?.completedCount || 0);
   const boardTotal = Number(hint.board?.totalCount || 0);
@@ -1106,7 +1313,7 @@ export default function HintGameScreen({
     }
 
     onAwardHintPoints({
-      points: selectedTeam ? currentPoints : 0,
+      points: selectedTeam ? effectiveCurrentPoints : 0,
       team: selectedTeam
     });
   };
@@ -1238,6 +1445,8 @@ export default function HintGameScreen({
             board={hint.board}
             currentTurn={game.currentTurn}
             teamNames={game.teamNames}
+            powerUps={hint.powerUps}
+            stealMode={hint.stealMode}
             disabled={isDisplayMode}
             onSelectCategory={onSelectHintCategory}
           />
@@ -1256,12 +1465,21 @@ export default function HintGameScreen({
 
               <QuestionPill
                 icon="star-four-points-outline"
-                text={isReverse ? 'بالعكس' : `${currentPoints} نقطة`}
+                text={isReverse ? 'بالعكس' : `${effectiveCurrentPoints} نقطة`}
                 color={DS.gold}
               />
             </View>
 
             <View style={styles.questionCard}>
+              <QuestionPowerIcons
+                game={game}
+                hint={hint}
+                disabled={isDisplayMode}
+                onFriendPress={() => onSelectHintCategory?.({
+                  action: 'usePowerUp',
+                  powerUp: HINT_POWER_UPS.FRIEND
+                })}
+              />
               <View style={[styles.questionIcon, { borderColor: `${categoryMeta.accent}66`, backgroundColor: categoryMeta.soft }]}>
                 <MaterialCommunityIcons name={categoryMeta.icon} size={30} color={categoryMeta.accent} />
               </View>
@@ -1534,14 +1752,14 @@ export default function HintGameScreen({
                     {isClassicHint && (
                       <View style={styles.autoPointsBox}>
                         <Text style={styles.autoPointsLabel}>نقاط هنت الحالية</Text>
-                        <Text style={styles.autoPointsValue}>{currentPoints}</Text>
+                        <Text style={styles.autoPointsValue}>{effectiveCurrentPoints}</Text>
                       </View>
                     )}
 
                     {!isClassicHint && (
                       <View style={styles.autoPointsBox}>
                         <Text style={styles.autoPointsLabel}>النقاط</Text>
-                        <Text style={styles.autoPointsValue}>{currentPoints}</Text>
+                        <Text style={styles.autoPointsValue}>{effectiveCurrentPoints}</Text>
                       </View>
                     )}
 
@@ -3289,6 +3507,167 @@ submitButtonText: {
   bottomItem: {
     flex: 1,
     minWidth: 0
+  },
+
+  questionPowerIconsWrap: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    zIndex: 18,
+    elevation: 18,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 7
+  },
+
+  questionPowerMiniButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 15,
+    borderWidth: 1.25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.16,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4
+  },
+
+  questionPowerMiniActive: {
+    backgroundColor: 'rgba(255,138,31,0.22)',
+    transform: [{ scale: 1.04 }]
+  },
+
+  questionPowerMiniDisabled: {
+    opacity: 0.48
+  },
+
+  questionPowerMiniText: {
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '900',
+    fontFamily: 'monospace'
+  },
+
+  questionPowerPitIcon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  questionPowerArrow: {
+    fontSize: 17,
+    lineHeight: 20,
+    fontWeight: '900',
+    fontFamily: 'monospace',
+    marginHorizontal: -1
+  },
+
+  currentPowerNotice: {
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255,138,31,0.36)',
+    backgroundColor: 'rgba(255,138,31,0.13)',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    marginTop: 8
+  },
+
+  currentPowerIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    backgroundColor: DS.gold,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  currentPowerIconText: {
+    color: DS.panel,
+    fontSize: 17,
+    fontWeight: '900',
+    textAlign: 'center'
+  },
+
+  currentPowerTextBlock: {
+    flex: 1,
+    alignItems: 'flex-end'
+  },
+
+  currentPowerTitle: {
+    color: DS.text,
+    fontSize: 13,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  currentPowerSub: {
+    color: DS.muted,
+    fontSize: 11,
+    fontWeight: '800',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    marginTop: 2
+  },
+
+  friendPowerWrap: {
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 8
+  },
+
+  friendPowerButton: {
+    minHeight: 44,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4
+  },
+
+  friendPowerButtonDisabled: {
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    shadowOpacity: 0,
+    elevation: 0
+  },
+
+  friendPowerButtonText: {
+    color: DS.panel,
+    fontSize: 13,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
+  friendPowerButtonTextDisabled: {
+    color: 'rgba(255,255,255,0.58)'
+  },
+
+  friendPowerHint: {
+    color: DS.muted,
+    fontSize: 10,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl'
   },
 
   bottomActionButton: {

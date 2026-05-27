@@ -60,6 +60,21 @@ const CLASSIC_HINT_STEP_POINTS = 10;
 const CLASSIC_HINT_MIN_POINTS = 20;
 const HINT_BOARD_CATEGORY_COUNT = 6;
 
+const HINT_POWER_UPS = {
+  DOUBLE: 'DOUBLE',
+  PIT: 'PIT',
+  FRIEND: 'FRIEND',
+  STEAL: 'STEAL'
+};
+
+const HINT_POWER_UP_LIMIT = 3;
+const PRE_QUESTION_POWER_UPS = [
+  HINT_POWER_UPS.DOUBLE,
+  HINT_POWER_UPS.PIT,
+  HINT_POWER_UPS.STEAL
+];
+
+
 // تثبيت مباشر للوحة كلمة حتى لا تعتمد على نسخة @almokhber/shared القديمة داخل node_modules.
 // 7 أعمدة × 5 صفوف = 35 كرت
 const CODENAMES_BOARD_LIMITS = {
@@ -291,6 +306,152 @@ function removeDisplayOnlyPlayers(game) {
 function otherTeam(team) {
   return team === TEAMS.RED ? TEAMS.BLUE : TEAMS.RED;
 }
+
+function createHintPowerUpTeamState() {
+  return {
+    used: {
+      [HINT_POWER_UPS.DOUBLE]: false,
+      [HINT_POWER_UPS.PIT]: false,
+      [HINT_POWER_UPS.FRIEND]: false,
+      [HINT_POWER_UPS.STEAL]: false
+    },
+    usedCount: 0
+  };
+}
+
+function createHintPowerUpsState() {
+  return {
+    [TEAMS.RED]: createHintPowerUpTeamState(),
+    [TEAMS.BLUE]: createHintPowerUpTeamState()
+  };
+}
+
+function normalizeHintPowerUp(value) {
+  const clean = String(value || '').trim().toUpperCase();
+
+  if (clean === 'DOUBLE' || clean === 'DOUBLE_POINTS' || clean === 'X2') {
+    return HINT_POWER_UPS.DOUBLE;
+  }
+
+  if (clean === 'PIT' || clean === 'HOLE' || clean === 'TRAP') {
+    return HINT_POWER_UPS.PIT;
+  }
+
+  if (clean === 'FRIEND' || clean === 'ASK_FRIEND' || clean === 'HELP_FRIEND') {
+    return HINT_POWER_UPS.FRIEND;
+  }
+
+  if (clean === 'STEAL' || clean === 'STEAL_TURN' || clean === 'TURN_STEAL') {
+    return HINT_POWER_UPS.STEAL;
+  }
+
+  return null;
+}
+
+function ensureHintPowerUps(game) {
+  if (!game.hint) {
+    game.hint = createEmptyHintState();
+  }
+
+  if (!game.hint.powerUps || typeof game.hint.powerUps !== 'object') {
+    game.hint.powerUps = createHintPowerUpsState();
+  }
+
+  [TEAMS.RED, TEAMS.BLUE].forEach((team) => {
+    if (!game.hint.powerUps[team] || typeof game.hint.powerUps[team] !== 'object') {
+      game.hint.powerUps[team] = createHintPowerUpTeamState();
+    }
+
+    if (!game.hint.powerUps[team].used || typeof game.hint.powerUps[team].used !== 'object') {
+      game.hint.powerUps[team].used = {};
+    }
+
+    Object.values(HINT_POWER_UPS).forEach((powerUp) => {
+      game.hint.powerUps[team].used[powerUp] = game.hint.powerUps[team].used[powerUp] === true;
+    });
+
+    game.hint.powerUps[team].usedCount = Object.values(HINT_POWER_UPS).filter(
+      (powerUp) => game.hint.powerUps[team].used[powerUp] === true
+    ).length;
+  });
+
+  if (!game.hint.currentPowerUp) {
+    game.hint.currentPowerUp = null;
+  }
+
+  if (!game.hint.stealMode) {
+    game.hint.stealMode = null;
+  }
+}
+
+function getHintPowerUpTeamState(game, team) {
+  ensureHintPowerUps(game);
+  return game.hint.powerUps[team] || createHintPowerUpTeamState();
+}
+
+function isHintPowerUpLocked(game, team, powerUp) {
+  const state = getHintPowerUpTeamState(game, team);
+  const used = state.used?.[powerUp] === true;
+  const usedCount = Number(state.usedCount || 0);
+
+  return !used && usedCount >= HINT_POWER_UP_LIMIT;
+}
+
+function consumeHintPowerUp(game, team, powerUp, timing) {
+  if (![TEAMS.RED, TEAMS.BLUE].includes(team)) {
+    throw createError('الفريق غير صحيح.');
+  }
+
+  const normalized = normalizeHintPowerUp(powerUp);
+
+  if (!normalized) {
+    throw createError('وسيلة المساعدة غير صحيحة.');
+  }
+
+  ensureHintPowerUps(game);
+
+  const state = getHintPowerUpTeamState(game, team);
+
+  if (state.used?.[normalized]) {
+    throw createError('هذه الوسيلة مستخدمة بالفعل.');
+  }
+
+  if (isHintPowerUpLocked(game, team, normalized)) {
+    throw createError('استخدمتم 3 وسائل بالفعل، الوسيلة الرابعة مغلقة.');
+  }
+
+  if (timing === 'before_question' && !PRE_QUESTION_POWER_UPS.includes(normalized)) {
+    throw createError('هذه الوسيلة تستخدم أثناء السؤال فقط.');
+  }
+
+  if (timing === 'during_question' && normalized !== HINT_POWER_UPS.FRIEND) {
+    throw createError('هذه الوسيلة لازم تتفعل قبل اختيار السؤال.');
+  }
+
+  state.used[normalized] = true;
+  state.usedCount = Object.values(HINT_POWER_UPS).filter(
+    (item) => state.used[item] === true
+  ).length;
+
+  return normalized;
+}
+
+function clearCurrentHintQuestionState(game) {
+  game.hint.phase = HINT_PHASES.CHOOSE_CATEGORY;
+  game.hint.currentCategory = null;
+  game.hint.sourceCategory = null;
+  game.hint.currentQuestion = null;
+  game.hint.currentHintIndex = 0;
+  game.hint.currentQuestionStartedAt = null;
+  game.hint.answerRevealed = false;
+  game.hint.currentPowerUp = null;
+}
+
+function moveToHintCategoryChoice(game, nextTurn) {
+  game.currentTurn = nextTurn;
+  clearCurrentHintQuestionState(game);
+}
+
 
 
 function isDrawAndGuessCategory(category) {
@@ -533,6 +694,9 @@ function createEmptyHintState() {
       [TEAMS.RED]: 0,
       [TEAMS.BLUE]: 0
     },
+    powerUps: createHintPowerUpsState(),
+    currentPowerUp: null,
+    stealMode: null,
     selectedCategories: [],
     preloadImageUrls: [],
     preparedQuestions: {},
@@ -626,6 +790,8 @@ function getGame(lobbyCode) {
       [TEAMS.BLUE]: 0
     };
   }
+
+  ensureHintPowerUps(game);
 
   if (!game.hint.challengeSeconds) {
     game.hint.challengeSeconds = HINT_CHALLENGE_SECONDS;
@@ -1953,8 +2119,24 @@ function selectHintCategory(payload) {
     throw createError('نوع السؤال غير صحيح.');
   }
 
-  if (slotTeam !== game.currentTurn) {
-    throw createError('اختَر خانة الفريق صاحب الدور فقط.');
+  ensureHintPowerUps(game);
+
+  const stealMode = game.hint.stealMode || null;
+  const isStealPick =
+    stealMode?.stealingTeam === game.currentTurn &&
+    stealMode?.targetTeam &&
+    stealMode.targetTeam !== game.currentTurn;
+
+  const allowedSlotTeam = isStealPick ? stealMode.targetTeam : game.currentTurn;
+
+  if (slotTeam !== allowedSlotTeam) {
+    throw createError(isStealPick ? 'اختر خانة من جهة الخصم لسرقة الدور.' : 'اختَر خانة الفريق صاحب الدور فقط.');
+  }
+
+  const requestedPowerUp = normalizeHintPowerUp(payload.powerUp);
+
+  if (isStealPick && requestedPowerUp) {
+    throw createError('لا يمكن استخدام وسيلة مساعدة على سؤال سرقة الدور.');
   }
 
   if (!HINT_BOARD_POINTS.includes(selectedPoints)) {
@@ -1969,6 +2151,10 @@ function selectHintCategory(payload) {
 
   if (boardSlot.status !== 'available') {
     throw createError('هذه الخانة تم لعبها بالفعل.');
+  }
+
+  if (!isStealPick && requestedPowerUp) {
+    consumeHintPowerUp(game, game.currentTurn, requestedPowerUp, 'before_question');
   }
 
   if (category === HINT_CHALLENGES.REVERSE) {
@@ -1990,6 +2176,8 @@ function selectHintCategory(payload) {
     category,
     team: slotTeam,
     points: selectedPoints,
+    powerUp: requestedPowerUp || null,
+    stolenBy: isStealPick ? game.currentTurn : null,
     startedAt: new Date().toISOString()
   };
   question.boardPoints = selectedPoints;
@@ -2000,6 +2188,13 @@ function selectHintCategory(payload) {
   ], 300);
 
   game.hint.phase = HINT_PHASES.QUESTION_ACTIVE;
+  game.hint.currentPowerUp = requestedPowerUp
+    ? {
+        type: requestedPowerUp,
+        team: game.currentTurn,
+        activatedAt: new Date().toISOString()
+      }
+    : null;
   game.hint.currentCategory = category;
   game.hint.sourceCategory = sourceCategory;
   game.hint.currentQuestion = question;
@@ -2051,6 +2246,33 @@ function resetHintTimer(payload) {
   return game;
 }
 
+
+function useHintPowerUp(payload) {
+  const game = getGame(payload.lobbyCode);
+  assertGameType(game, GAME_TYPES.HINT);
+  assertHost(game, payload.clientId);
+
+  if (game.status !== GAME_STATUS.PLAYING || game.hint.phase !== HINT_PHASES.QUESTION_ACTIVE) {
+    throw createError('مساعدة صديق تستخدم أثناء السؤال فقط.');
+  }
+
+  ensureHintPowerUps(game);
+
+  if (game.hint.currentPowerUp) {
+    throw createError('لا يمكن استخدام أكثر من وسيلة على نفس السؤال.');
+  }
+
+  const powerUp = consumeHintPowerUp(game, game.currentTurn, payload.powerUp, 'during_question');
+
+  game.hint.currentPowerUp = {
+    type: powerUp,
+    team: game.currentTurn,
+    activatedAt: new Date().toISOString()
+  };
+
+  return game;
+}
+
 function revealHintAnswer(payload) {
   const game = getGame(payload.lobbyCode);
   assertGameType(game, GAME_TYPES.HINT);
@@ -2076,14 +2298,8 @@ function revealHintAnswer(payload) {
 
 function nextHintTurn(game) {
   finalizeActiveHintBoardSlot(game, { awardedTeam: null, points: 0 });
-  game.currentTurn = otherTeam(game.currentTurn);
-  game.hint.phase = HINT_PHASES.CHOOSE_CATEGORY;
-  game.hint.currentCategory = null;
-  game.hint.sourceCategory = null;
-  game.hint.currentQuestion = null;
-  game.hint.currentHintIndex = 0;
-  game.hint.currentQuestionStartedAt = null;
-  game.hint.answerRevealed = false;
+  game.hint.stealMode = null;
+  moveToHintCategoryChoice(game, otherTeam(game.currentTurn));
 }
 
 function awardHintPoints(payload) {
@@ -2095,12 +2311,17 @@ function awardHintPoints(payload) {
     throw createError('اكشف الإجابة أولاً ثم اختر النقاط.');
   }
 
+  ensureHintPowerUps(game);
+
   const category = game.hint.currentCategory;
   const questionId = game.hint.currentQuestion?.id || null;
   const elapsedSeconds = getElapsedChallengeSeconds(category, game.hint.currentQuestionStartedAt);
   const boardSelection = game.hint.board?.currentSelection || null;
   const boardPoints = Number(boardSelection?.points || game.hint.currentQuestion?.boardPoints || 0);
+  const activePowerUp = game.hint.currentPowerUp || null;
+  const stealModeAtAward = game.hint.stealMode || null;
   const awards = [];
+  let shouldOpenStealPick = false;
 
   if (category === HINT_CHALLENGES.REVERSE) {
     const pickingTeam = game.currentTurn;
@@ -2128,26 +2349,48 @@ function awardHintPoints(payload) {
     }
 
     let points = 0;
+    let basePoints = 0;
 
     if (awardedTeam) {
       if (isClassicHintCategory(category)) {
-        points = getClassicHintPoints(game.hint.currentHintIndex);
+        basePoints = getClassicHintPoints(game.hint.currentHintIndex);
       } else if (category === HINT_CHALLENGES.WORD_BY_WORD) {
-        points = HINT_CHALLENGE_POINTS.WORD_BY_WORD;
+        basePoints = HINT_CHALLENGE_POINTS.WORD_BY_WORD;
       } else if (isDrawAndGuessCategory(category)) {
-        points = Number(game.hint.currentQuestion?.fixedPoints || 60);
+        basePoints = Number(game.hint.currentQuestion?.fixedPoints || 60);
       } else if (boardPoints) {
-        points = boardPoints;
+        basePoints = boardPoints;
       } else {
-        points = getTimedChallengePoints(category, game.hint.currentQuestionStartedAt);
+        basePoints = getTimedChallengePoints(category, game.hint.currentQuestionStartedAt);
+      }
+
+      points = basePoints;
+
+      const powerUpMatchesTeam = activePowerUp?.team === awardedTeam;
+
+      if (powerUpMatchesTeam && activePowerUp?.type === HINT_POWER_UPS.DOUBLE) {
+        points = basePoints * 2;
       }
 
       if (points > 0) {
         addHintScore(game, awardedTeam, points);
+        awards.push({ team: awardedTeam, points, powerUp: activePowerUp?.type || null });
+      }
+
+      if (powerUpMatchesTeam && activePowerUp?.type === HINT_POWER_UPS.PIT && basePoints > 0) {
+        const opponent = otherTeam(awardedTeam);
+        addHintScore(game, opponent, -basePoints);
+        awards.push({ team: opponent, points: -basePoints, powerUp: HINT_POWER_UPS.PIT });
+      }
+
+      if (powerUpMatchesTeam && activePowerUp?.type === HINT_POWER_UPS.STEAL) {
+        shouldOpenStealPick = true;
       }
     }
 
-    awards.push({ team: awardedTeam, points });
+    if (!awardedTeam) {
+      awards.push({ team: null, points: 0, powerUp: activePowerUp?.type || null });
+    }
   }
 
   game.hint.lastAward = {
@@ -2156,13 +2399,17 @@ function awardHintPoints(payload) {
     questionId,
     elapsedSeconds,
     boardPoints,
+    powerUp: activePowerUp,
+    stealMode: stealModeAtAward,
     createdAt: new Date().toISOString()
   };
 
   finalizeActiveHintBoardSlot(game, {
     awards,
     elapsedSeconds,
-    boardPoints
+    boardPoints,
+    powerUp: activePowerUp,
+    stealMode: stealModeAtAward
   });
 
   if (isHintBoardComplete(game)) {
@@ -2171,7 +2418,27 @@ function awardHintPoints(payload) {
     return game;
   }
 
-  nextHintTurn(game);
+  if (stealModeAtAward?.stealingTeam && stealModeAtAward?.targetTeam) {
+    game.hint.stealMode = null;
+    moveToHintCategoryChoice(game, stealModeAtAward.targetTeam);
+    return game;
+  }
+
+  if (shouldOpenStealPick && activePowerUp?.team) {
+    const targetTeam = otherTeam(activePowerUp.team);
+
+    game.hint.stealMode = {
+      stealingTeam: activePowerUp.team,
+      targetTeam,
+      createdAt: new Date().toISOString()
+    };
+
+    moveToHintCategoryChoice(game, activePowerUp.team);
+    return game;
+  }
+
+  game.hint.stealMode = null;
+  moveToHintCategoryChoice(game, otherTeam(game.currentTurn));
   return game;
 }
 
@@ -2382,6 +2649,7 @@ module.exports = {
   showNextHint,
   resetHintTimer,
   revealHintAnswer,
+  useHintPowerUp,
   awardHintPoints,
   finishHintGameNow,
   leaveRoom,

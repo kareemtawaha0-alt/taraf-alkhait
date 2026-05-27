@@ -223,7 +223,14 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
             {!!link && (
               <>
                 <Text style={styles.topPopupValueLabel}>الرابط</Text>
-                <Text selectable style={styles.topPopupLink}>{link}</Text>
+                <Text
+                  selectable
+                  numberOfLines={2}
+                  ellipsizeMode="middle"
+                  style={styles.topPopupLink}
+                >
+                  {link}
+                </Text>
               </>
             )}
 
@@ -2604,7 +2611,8 @@ gameNameField: {
     backgroundColor: 'rgba(0,0,0,0.56)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20
+    paddingHorizontal: 18,
+    paddingVertical: 20
   },
 
   topPopupBackdrop: {
@@ -2616,16 +2624,17 @@ gameNameField: {
   },
 
   topPopupCard: {
-    width: '100%',
-    maxWidth: 450,
-    maxHeight: '88%',
-    borderRadius: 30,
+    width: '94%',
+    maxWidth: 430,
+    maxHeight: '86%',
+    borderRadius: 28,
     borderWidth: 1.3,
     borderColor: 'rgba(255,255,255,0.20)',
     backgroundColor: NAVY,
-    padding: 18,
+    padding: 16,
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOpacity: 0.32,
     shadowRadius: 22,
@@ -2634,18 +2643,18 @@ gameNameField: {
   },
 
   topPopupIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 22,
+    width: 52,
+    height: 52,
+    borderRadius: 20,
     backgroundColor: WHITE,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2
+    marginBottom: 1
   },
 
   topPopupTitle: {
     color: WHITE,
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '900',
     textAlign: 'center',
     writingDirection: 'rtl'
@@ -2662,13 +2671,17 @@ gameNameField: {
 
   topPopupValueBox: {
     width: '100%',
+    maxHeight: 156,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(255,138,31,0.30)',
     backgroundColor: 'rgba(255,138,31,0.10)',
-    padding: 13,
-    gap: 6,
-    alignItems: 'center'
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    gap: 5,
+    alignItems: 'center',
+    overflow: 'hidden',
+    flexShrink: 1
   },
 
   topPopupValueLabel: {
@@ -2681,7 +2694,8 @@ gameNameField: {
 
   topPopupCode: {
     color: WHITE,
-    fontSize: 28,
+    fontSize: 25,
+    lineHeight: 31,
     fontWeight: '900',
     fontFamily: 'monospace',
     letterSpacing: 1.2,
@@ -2689,12 +2703,15 @@ gameNameField: {
   },
 
   topPopupLink: {
+    width: '100%',
+    maxWidth: 340,
     color: WHITE,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '900',
     textAlign: 'center',
     writingDirection: 'ltr',
-    lineHeight: 20
+    lineHeight: 16,
+    flexShrink: 1
   },
 
   topPopupHint: {
@@ -2708,7 +2725,8 @@ gameNameField: {
 
   topPopupRulesScroll: {
     width: '100%',
-    maxHeight: 290
+    maxHeight: 220,
+    flexShrink: 1
   },
 
   topPopupRulesContent: {
@@ -2718,8 +2736,8 @@ gameNameField: {
 
   topPopupRuleRow: {
     width: '100%',
-    minHeight: 48,
-    borderRadius: 18,
+    minHeight: 44,
+    borderRadius: 17,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.12)',
     backgroundColor: 'rgba(255,255,255,0.07)',
@@ -2727,7 +2745,7 @@ gameNameField: {
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 11,
-    paddingVertical: 9
+    paddingVertical: 8
   },
 
   topPopupRuleNumber: {
@@ -2749,54 +2767,68 @@ gameNameField: {
   topPopupRuleText: {
     flex: 1,
     color: WHITE,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
     textAlign: 'right',
     writingDirection: 'rtl',
-    lineHeight: 20
+    lineHeight: 19
   },
 
   topPopupActions: {
     width: '100%',
     flexDirection: 'row-reverse',
-    gap: 9,
-    marginTop: 4
+    gap: 8,
+    marginTop: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+    paddingHorizontal: 2,
+    overflow: 'hidden',
+    flexShrink: 0
   },
 
   topPopupPrimaryButton: {
     flex: 1,
-    minHeight: 46,
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 42,
     borderRadius: 16,
     backgroundColor: ORANGE_LIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12
+    paddingHorizontal: 8,
+    alignSelf: 'stretch'
   },
 
   topPopupPrimaryText: {
     color: NAVY,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '900',
-    writingDirection: 'rtl'
+    writingDirection: 'rtl',
+    textAlign: 'center'
   },
 
   topPopupGhostButton: {
     flex: 1,
-    minHeight: 46,
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 42,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.18)',
     backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12
+    paddingHorizontal: 8,
+    alignSelf: 'stretch'
   },
 
   topPopupGhostText: {
     color: WHITE,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '900',
-    writingDirection: 'rtl'
+    writingDirection: 'rtl',
+    textAlign: 'center'
   },
 
 });

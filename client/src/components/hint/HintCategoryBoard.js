@@ -16,6 +16,55 @@ const TEAMS = {
 };
 
 const DEFAULT_POINTS = [20, 40, 60];
+const HINT_POWER_UPS = {
+  DOUBLE: 'DOUBLE',
+  PIT: 'PIT',
+  FRIEND: 'FRIEND',
+  STEAL: 'STEAL'
+};
+
+const HINT_POWER_UP_LIMIT = 3;
+
+const POWER_UP_OPTIONS = [
+  {
+    id: HINT_POWER_UPS.DOUBLE,
+    title: 'تدبيل',
+    iconText: '×2',
+    icon: null,
+    accent: '#FFD166',
+    soft: 'rgba(255,209,102,0.16)',
+    timing: 'قبل السؤال'
+  },
+  {
+    id: HINT_POWER_UPS.PIT,
+    title: 'حفرة',
+    iconText: '↕',
+    icon: null,
+    accent: '#22C55E',
+    secondAccent: '#EF4444',
+    soft: 'rgba(34,197,94,0.13)',
+    timing: 'قبل السؤال'
+  },
+  {
+    id: HINT_POWER_UPS.STEAL,
+    title: 'سرقة',
+    iconText: null,
+    icon: 'swap-horizontal-bold',
+    accent: '#C084FC',
+    soft: 'rgba(192,132,252,0.15)',
+    timing: 'قبل السؤال'
+  },
+  {
+    id: HINT_POWER_UPS.FRIEND,
+    title: 'صديق',
+    iconText: null,
+    icon: 'account-heart-outline',
+    accent: '#38BDF8',
+    soft: 'rgba(56,189,248,0.15)',
+    timing: 'أثناء السؤال'
+  }
+];
+
 
 function getSlotDisplayPoints(categoryId, points) {
   if (categoryId === 'CLASSIC_HINT') return 60;
@@ -83,14 +132,16 @@ function SlotButton({
   optionId,
   categoryId,
   currentTurn,
+  activeSlotTeam,
   teamNames,
   disabled,
   currentSelection,
+  selectedPowerUp,
   onSelectCategory,
   isPhone = false
 }) {
   const isRed = slot.team === TEAMS.RED;
-  const isCurrentTeam = slot.team === currentTurn;
+  const isCurrentTeam = slot.team === (activeSlotTeam || currentTurn);
   const status = slot.status || 'available';
   const isPlayed = status === 'played';
   const isActive =
@@ -107,7 +158,12 @@ function SlotButton({
   return (
     <Pressable
       disabled={isLocked}
-      onPress={() => onSelectCategory(optionId, slot.team, slot.points)}
+      onPress={() => onSelectCategory({
+        category: optionId,
+        slotTeam: slot.team,
+        points: slot.points,
+        powerUp: selectedPowerUp || null
+      })}
       style={({ pressed }) => [
         styles.slotButton,
         isPhone && styles.slotButtonPhone,
@@ -164,12 +220,201 @@ function CategoryInfoOverlay({ category, onClose }) {
   );
 }
 
+
+function getTeamPowerUpState(powerUps, team) {
+  const state = powerUps?.[team] || {};
+  const used = state.used || {};
+
+  return {
+    used: {
+      [HINT_POWER_UPS.DOUBLE]: used[HINT_POWER_UPS.DOUBLE] === true,
+      [HINT_POWER_UPS.PIT]: used[HINT_POWER_UPS.PIT] === true,
+      [HINT_POWER_UPS.FRIEND]: used[HINT_POWER_UPS.FRIEND] === true,
+      [HINT_POWER_UPS.STEAL]: used[HINT_POWER_UPS.STEAL] === true
+    },
+    usedCount: Number(state.usedCount || 0)
+  };
+}
+
+function isPowerUpLockedForTeam(powerUps, team, powerUpId) {
+  const state = getTeamPowerUpState(powerUps, team);
+  return !state.used[powerUpId] && state.usedCount >= HINT_POWER_UP_LIMIT;
+}
+
+function PowerUpHelpOverlay({ visible, onClose }) {
+  if (!visible) return null;
+
+  const items = [
+    {
+      icon: '×2',
+      title: 'تدبيل النقاط',
+      body: 'تُفعّل قبل اختيار السؤال. إذا جاوب الفريق صح، يحصل على ضعف نقاط السؤال.'
+    },
+    {
+      icon: '↕',
+      title: 'حفرة',
+      body: 'تُفعّل قبل اختيار السؤال. إذا جاوب الفريق صح، يحصل على نقاط السؤال ويتم خصم نفس النقاط من الفريق الخصم.'
+    },
+    {
+      icon: '↔',
+      title: 'سرقة الدور',
+      body: 'تُفعّل قبل اختيار السؤال. إذا جاوب الفريق صح، يأخذ نقاط السؤال ويسرق دور الخصم لاختيار سؤال واحد من جهته.'
+    },
+    {
+      icon: '♡',
+      title: 'مساعدة صديق',
+      body: 'تُستخدم أثناء السؤال فقط. تسمح للفريق بطلب مساعدة من صديق ولا تغيّر نقاط السؤال.'
+    }
+  ];
+
+  return (
+    <View style={styles.powerHelpOverlay} pointerEvents="auto">
+      <Pressable style={styles.infoBackdrop} onPress={onClose} />
+
+      <View style={styles.powerHelpCard}>
+        <Text style={styles.powerHelpTitle}>شرح وسائل المساعدة</Text>
+
+        <Text style={styles.powerHelpIntro}>
+          كل فريق عنده 4 وسائل، لكنه يقدر يستخدم 3 فقط خلال اللعبة. بعد استخدام 3 وسائل، الوسيلة الرابعة تُغلق تلقائياً.
+        </Text>
+
+        <View style={styles.powerHelpList}>
+          {items.map((item) => (
+            <View key={item.title} style={styles.powerHelpRow}>
+              <View style={styles.powerHelpIcon}>
+                <Text style={styles.powerHelpIconText}>{item.icon}</Text>
+              </View>
+
+              <View style={styles.powerHelpTextBlock}>
+                <Text style={styles.powerHelpItemTitle}>{item.title}</Text>
+                <Text style={styles.powerHelpItemBody}>{item.body}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        <Text style={styles.powerHelpNote}>
+          لا يمكن استخدام أكثر من وسيلة على نفس السؤال.
+        </Text>
+
+        <Pressable style={styles.infoButton} onPress={onClose}>
+          <Text style={styles.infoButtonText}>تمام</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function PowerUpCard({
+  item,
+  team,
+  teamActive,
+  selected,
+  used,
+  locked,
+  disabled,
+  onPress
+}) {
+  const isDisabled = disabled || used || locked || item.id === HINT_POWER_UPS.FRIEND;
+
+  return (
+    <Pressable
+      disabled={isDisabled}
+      onPress={() => onPress?.(item.id)}
+      style={({ pressed }) => [
+        styles.powerCard,
+        { borderColor: `${item.accent}38`, backgroundColor: item.soft },
+        teamActive && styles.powerCardTeamActive,
+        selected && [styles.powerCardSelected, { borderColor: item.accent }],
+
+        used && styles.powerCardUsed,
+        locked && styles.powerCardLocked,
+        isDisabled && !selected && styles.powerCardDisabled,
+        pressed && !isDisabled && styles.pressed
+      ]}
+    >
+      <View style={[
+        styles.powerIconBox,
+        { backgroundColor: item.soft, borderColor: `${item.accent}55` }
+      ]}>
+        {item.id === HINT_POWER_UPS.PIT ? (
+          <View style={styles.pitIconWrap}>
+            <Text style={[styles.pitArrowUp, { color: item.accent }]}>↑</Text>
+            <Text style={[styles.pitArrowDown, { color: item.secondAccent || '#EF4444' }]}>↓</Text>
+          </View>
+        ) : item.iconText ? (
+          <Text style={[styles.powerIconText, { color: item.accent }]}>{item.iconText}</Text>
+        ) : (
+          <MaterialCommunityIcons name={item.icon} size={16} color={item.accent} />
+        )}
+      </View>
+
+      <Text numberOfLines={1} style={styles.powerTitle}>{item.title}</Text>
+
+      {selected && <Text style={styles.powerStateText}>مفعلة</Text>}
+      {used && <Text style={styles.powerStateText}>مستخدمة</Text>}
+      {locked && <Text style={styles.powerStateText}>مغلقة</Text>}
+      {!selected && !used && !locked && item.id === HINT_POWER_UPS.FRIEND && (
+        <Text style={styles.powerStateText}>أثناء</Text>
+      )}
+    </Pressable>
+  );
+}
+
+function TeamPowerUps({
+  team,
+  teamNames,
+  powerUps,
+  currentTurn,
+  selectedPowerUp,
+  onSelectPowerUp,
+  disabled,
+  isStealPick = false
+}) {
+  const state = getTeamPowerUpState(powerUps, team);
+  const teamActive = team === currentTurn && !disabled && !isStealPick;
+
+  return (
+    <View style={[styles.teamPowerBox, team === TEAMS.RED ? styles.teamPowerBoxRed : styles.teamPowerBoxBlue]}>
+      <View style={styles.teamPowerHeader}>
+        <Text style={styles.teamPowerCounter}>{state.usedCount}/{HINT_POWER_UP_LIMIT}</Text>
+        <Text numberOfLines={1} style={styles.teamPowerLabel}>{teamName(teamNames, team)}</Text>
+      </View>
+
+      <View style={styles.powerCardsRow}>
+        {POWER_UP_OPTIONS.map((item) => {
+          const used = state.used[item.id] === true;
+          const locked = isPowerUpLockedForTeam(powerUps, team, item.id);
+          const selected = teamActive && selectedPowerUp === item.id;
+
+          return (
+            <PowerUpCard
+              key={item.id}
+              item={item}
+              team={team}
+              teamActive={teamActive}
+              selected={selected}
+              used={used}
+              locked={locked}
+              disabled={!teamActive}
+              onPress={onSelectPowerUp}
+            />
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+
 function CategoryCard({
   option,
   board,
   currentTurn,
+  activeSlotTeam,
   teamNames,
   disabled,
+  selectedPowerUp,
   onSelectCategory,
   onInfo,
   isPhone = false
@@ -255,9 +500,11 @@ function CategoryCard({
               optionId={option.id}
               categoryId={option.id}
               currentTurn={currentTurn}
+              activeSlotTeam={activeSlotTeam}
               teamNames={teamNames}
               disabled={isDisabled}
               currentSelection={currentSelection}
+              selectedPowerUp={selectedPowerUp}
               onSelectCategory={onSelectCategory}
               isPhone={isPhone}
             />
@@ -272,9 +519,11 @@ function CategoryCard({
               optionId={option.id}
               categoryId={option.id}
               currentTurn={currentTurn}
+              activeSlotTeam={activeSlotTeam}
               teamNames={teamNames}
               disabled={isDisabled}
               currentSelection={currentSelection}
+              selectedPowerUp={selectedPowerUp}
               onSelectCategory={onSelectCategory}
               isPhone={isPhone}
             />
@@ -290,29 +539,88 @@ export default function HintCategoryBoard({
   board = null,
   currentTurn,
   teamNames = {},
+  powerUps = null,
+  stealMode = null,
   disabled = false,
   onSelectCategory
 }) {
   const [infoCategory, setInfoCategory] = useState(null);
+  const [showPowerHelp, setShowPowerHelp] = useState(false);
+  const [selectedPowerUp, setSelectedPowerUp] = useState(null);
   const { width } = useWindowDimensions();
   // Force phone/tablet layout to stay 3 columns × 2 rows for the 6 selected categories.
   const isPhone = Platform.OS !== 'web' || width < 900;
 
   const totalCount = useMemo(() => Number(board?.totalCount || 0), [board?.totalCount]);
   const completedCount = useMemo(() => Number(board?.completedCount || 0), [board?.completedCount]);
+  const isStealPick = stealMode?.stealingTeam === currentTurn && !!stealMode?.targetTeam;
+  const activeSlotTeam = isStealPick ? stealMode.targetTeam : currentTurn;
+
+  const handleSelectPowerUp = (powerUpId) => {
+    setSelectedPowerUp((current) => (current === powerUpId ? null : powerUpId));
+  };
+
+  const handleSelectCategory = (payload) => {
+    onSelectCategory?.({
+      ...payload,
+      powerUp: selectedPowerUp || null
+    });
+    setSelectedPowerUp(null);
+  };
 
   return (
     <View style={[styles.board, isPhone && styles.boardPhone]}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>اختاروا السؤال</Text>
-        <Text style={styles.headerSub}>النقاط تظهر حسب نظام كل فئة</Text>
+      <View style={[styles.powerHeaderWrap, isPhone && styles.powerHeaderWrapPhone]}>
+        <TeamPowerUps
+          team={TEAMS.BLUE}
+          teamNames={teamNames}
+          powerUps={powerUps}
+          currentTurn={currentTurn}
+          selectedPowerUp={selectedPowerUp}
+          onSelectPowerUp={handleSelectPowerUp}
+          disabled={disabled}
+          isStealPick={isStealPick}
+        />
 
-        <View style={styles.progressPill}>
-          <MaterialCommunityIcons name="format-list-checks" size={16} color={NAVY} />
-          <Text style={styles.progressText}>
-            المتبقي {totalCount ? `${Math.max(0, totalCount - completedCount)}/${totalCount}` : '-'}
+        <View style={styles.header}>
+          <View style={styles.headerTitleRow}>
+            <Pressable
+              hitSlop={8}
+              onPress={() => setShowPowerHelp(true)}
+              style={({ pressed }) => [
+                styles.powerHelpTitleButton,
+                pressed && styles.pressed
+              ]}
+            >
+              <MaterialCommunityIcons name="alert-circle-outline" size={17} color={WHITE} />
+            </Pressable>
+
+            <Text style={styles.headerTitle}>
+              {isStealPick ? 'سرقة الدور' : 'اختاروا السؤال'}
+            </Text>
+          </View>
+          <Text style={styles.headerSub}>
+            {isStealPick ? 'اختاروا سؤالاً من جهة الخصم' : 'النقاط تظهر حسب نظام كل فئة'}
           </Text>
+
+          <View style={styles.progressPill}>
+            <MaterialCommunityIcons name="format-list-checks" size={16} color={NAVY} />
+            <Text style={styles.progressText}>
+              المتبقي {totalCount ? `${Math.max(0, totalCount - completedCount)}/${totalCount}` : '-'}
+            </Text>
+          </View>
         </View>
+
+        <TeamPowerUps
+          team={TEAMS.RED}
+          teamNames={teamNames}
+          powerUps={powerUps}
+          currentTurn={currentTurn}
+          selectedPowerUp={selectedPowerUp}
+          onSelectPowerUp={handleSelectPowerUp}
+          disabled={disabled}
+          isStealPick={isStealPick}
+        />
       </View>
 
       {disabled && (
@@ -328,9 +636,11 @@ export default function HintCategoryBoard({
             option={option}
             board={board}
             currentTurn={currentTurn}
+            activeSlotTeam={activeSlotTeam}
             teamNames={teamNames}
             disabled={disabled}
-            onSelectCategory={onSelectCategory}
+            selectedPowerUp={selectedPowerUp}
+            onSelectCategory={handleSelectCategory}
             onInfo={setInfoCategory}
             isPhone={isPhone}
           />
@@ -340,6 +650,11 @@ export default function HintCategoryBoard({
       <CategoryInfoOverlay
         category={infoCategory}
         onClose={() => setInfoCategory(null)}
+      />
+
+      <PowerUpHelpOverlay
+        visible={showPowerHelp}
+        onClose={() => setShowPowerHelp(false)}
       />
     </View>
   );
@@ -367,9 +682,313 @@ const styles = StyleSheet.create({
     gap: 10
   },
 
+  powerHelpTitleButton: {
+    width: 27,
+    height: 27,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,138,31,0.95)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255,255,255,0.42)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  powerHeaderWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 3
+  },
+
+  powerHeaderWrapPhone: {
+    gap: 6
+  },
+
+  teamPowerBox: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 3,
+    paddingVertical: 1,
+    gap: 5,
+    justifyContent: 'center'
+  },
+
+  teamPowerBoxRed: {
+    alignItems: 'flex-end'
+  },
+
+  teamPowerBoxBlue: {
+    alignItems: 'flex-start'
+  },
+
+  teamPowerHeader: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 19
+  },
+
+  teamPowerLabel: {
+    maxWidth: 86,
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 9.5,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  teamPowerCounter: {
+    minWidth: 34,
+    minHeight: 18,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,138,31,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.36)',
+    color: ORANGE_LIGHT,
+    fontSize: 10,
+    lineHeight: 16,
+    fontWeight: '900',
+    fontFamily: 'monospace',
+    textAlign: 'center'
+  },
+
+  powerCardsRow: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'center',
+    gap: 4
+  },
+
+  powerCard: {
+    flex: 1,
+    maxWidth: 60,
+    minHeight: 55,
+    borderRadius: 15,
+    borderWidth: 1.25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+    paddingVertical: 5,
+    gap: 2,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2
+  },
+
+  powerCardRed: {
+  },
+
+  powerCardBlue: {
+  },
+
+  powerCardTeamActive: {
+    opacity: 1,
+    shadowColor: ORANGE_LIGHT,
+    shadowOpacity: 0.24,
+    shadowRadius: 9,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4
+  },
+
+  powerCardSelected: {
+    backgroundColor: 'rgba(255,138,31,0.28)',
+    borderWidth: 1.45,
+    transform: [{ scale: 1.045 }]
+  },
+
+  powerCardUsed: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.10)',
+    opacity: 0.36
+  },
+
+  powerCardLocked: {
+    backgroundColor: 'rgba(0,0,0,0.18)',
+    borderColor: 'rgba(255,255,255,0.08)',
+    opacity: 0.30
+  },
+
+  powerCardDisabled: {
+    opacity: 0.42
+  },
+
+  powerIconBox: {
+    minWidth: 31,
+    height: 25,
+    borderRadius: 11,
+    borderWidth: 1.1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5
+  },
+
+  pitIconWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 0
+  },
+
+  pitArrowUp: {
+    fontSize: 16,
+    lineHeight: 18,
+    fontWeight: '900',
+    fontFamily: 'monospace'
+  },
+
+  pitArrowDown: {
+    fontSize: 16,
+    lineHeight: 18,
+    fontWeight: '900',
+    fontFamily: 'monospace',
+    marginLeft: -1
+  },
+
+  powerIconText: {
+    fontSize: 17,
+    lineHeight: 20,
+    fontWeight: '900',
+    fontFamily: 'monospace'
+  },
+
+  powerTitle: {
+    color: WHITE,
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '900',
+    writingDirection: 'rtl',
+    textAlign: 'center'
+  },
+
+  powerStateText: {
+    color: 'rgba(255,255,255,0.74)',
+    fontSize: 7,
+    lineHeight: 9,
+    fontWeight: '900',
+    writingDirection: 'rtl',
+    textAlign: 'center'
+  },
+
+  powerHelpOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.58)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 18,
+    zIndex: 1200,
+    elevation: 1200
+  },
+
+  powerHelpCard: {
+    width: '100%',
+    maxWidth: 430,
+    borderRadius: 24,
+    backgroundColor: WHITE,
+    padding: 16,
+    gap: 10,
+    alignItems: 'center',
+    elevation: 1201
+  },
+
+  powerHelpTitle: {
+    color: NAVY,
+    fontSize: 21,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  powerHelpIntro: {
+    color: '#334155',
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  powerHelpList: {
+    width: '100%',
+    gap: 8
+  },
+
+  powerHelpRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 9,
+    borderRadius: 16,
+    backgroundColor: 'rgba(16,42,99,0.06)',
+    padding: 10
+  },
+
+  powerHelpIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: NAVY,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  powerHelpIconText: {
+    color: WHITE,
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center'
+  },
+
+  powerHelpTextBlock: {
+    flex: 1,
+    alignItems: 'flex-end'
+  },
+
+  powerHelpItemTitle: {
+    color: NAVY,
+    fontSize: 14,
+    fontWeight: '900',
+    writingDirection: 'rtl',
+    textAlign: 'right'
+  },
+
+  powerHelpItemBody: {
+    color: '#475569',
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '800',
+    writingDirection: 'rtl',
+    textAlign: 'right',
+    marginTop: 2
+  },
+
+  powerHelpNote: {
+    color: ORANGE,
+    fontSize: 12,
+    fontWeight: '900',
+    writingDirection: 'rtl',
+    textAlign: 'center'
+  },
+
   header: {
     alignItems: 'center',
-    gap: 4
+    justifyContent: 'center',
+    gap: 4,
+    minWidth: 118,
+    alignSelf: 'center'
+  },
+
+  headerTitleRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7
   },
 
   headerTitle: {

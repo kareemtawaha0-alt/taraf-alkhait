@@ -199,6 +199,12 @@ function registerSocketHandlers(io) {
 
     socket.on(SOCKET_EVENTS.SELECT_HINT_CATEGORY, async (payload = {}) => {
       try {
+        if (payload?.action === 'usePowerUp' || (payload?.powerUp && !payload?.category)) {
+          const game = engine.useHintPowerUp(payload);
+          emitState(io, game);
+          return;
+        }
+
         const game = engine.selectHintCategory(payload);
 
         if (
