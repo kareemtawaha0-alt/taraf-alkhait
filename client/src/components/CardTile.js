@@ -80,11 +80,13 @@ export default function CardTile({
 
   const tileWidth = width || size || 72;
   const tileHeight = height || size || 72;
+  const compactText = tileWidth < 58;
 
   const palette = getTypeStyle(word.type);
   const showEmoji = false;
   const showNeutralIcon = word.type === 'NEUTRAL';
   const showTeamLogo = shouldShowTeamLogo(word.type);
+  const showSpymasterRevealedMark = isSpymaster && word.isRevealed;
 
   useEffect(() => {
     Animated.timing(flip, {
@@ -166,9 +168,14 @@ export default function CardTile({
           <View pointerEvents="none" style={styles.frontCorner} />
 
           <Text
-            numberOfLines={2}
+            numberOfLines={compactText ? 1 : 2}
             adjustsFontSizeToFit
-            style={styles.frontWord}
+            minimumFontScale={compactText ? 0.52 : 0.72}
+            ellipsizeMode="clip"
+            style={[
+              styles.frontWord,
+              compactText && styles.frontWordCompact
+            ]}
           >
             {word.text}
           </Text>
@@ -219,12 +226,27 @@ export default function CardTile({
           )}
 
           <Text
-            numberOfLines={2}
+            numberOfLines={compactText ? 1 : 2}
             adjustsFontSizeToFit
-            style={[styles.backWord, { color: palette.text }]}
+            minimumFontScale={compactText ? 0.52 : 0.72}
+            ellipsizeMode="clip"
+            style={[
+              styles.backWord,
+              compactText && styles.backWordCompact,
+              { color: palette.text }
+            ]}
           >
             {word.text}
           </Text>
+
+          {showSpymasterRevealedMark && (
+            <View pointerEvents="none" style={styles.spymasterRevealedOverlay}>
+              <View style={styles.spymasterRevealedBadge}>
+                <MaterialCommunityIcons name="check-bold" size={13} color={NAVY} />
+                <Text style={styles.spymasterRevealedText}>تم</Text>
+              </View>
+            </View>
+          )}
         </Animated.View>
       </Animated.View>
     </Pressable>
@@ -304,6 +326,40 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.42)'
   },
 
+  spymasterRevealedOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(8,23,53,0.34)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 25
+  },
+
+  spymasterRevealedBadge: {
+    minHeight: 26,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,240,207,0.96)',
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,255,255,0.72)',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 8
+  },
+
+  spymasterRevealedText: {
+    color: NAVY,
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
+
   teamLogo: {
     position: 'absolute',
     top: 4,
@@ -352,6 +408,12 @@ const styles = StyleSheet.create({
     maxWidth: '94%'
   },
 
+  frontWordCompact: {
+    fontSize: 10.5,
+    lineHeight: 13,
+    maxWidth: '98%'
+  },
+
   backWord: {
     fontSize: 12.5,
     fontWeight: '900',
@@ -362,5 +424,11 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.26)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2
+  },
+
+  backWordCompact: {
+    fontSize: 10.2,
+    lineHeight: 13,
+    maxWidth: '96%'
   }
 });
