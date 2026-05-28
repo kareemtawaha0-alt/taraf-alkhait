@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -623,7 +624,7 @@ function TextInfoModal({
 }
 
 
-function CategorySelectCard({ category, selected, disabled, index, onPress, onInfo }) {
+function CategorySelectCard({ category, selected, disabled, index, onPress, onInfo, compact = false }) {
   const imageSource = getCategoryImage(category);
 
   return (
@@ -635,12 +636,13 @@ function CategorySelectCard({ category, selected, disabled, index, onPress, onIn
       }}
       style={({ pressed }) => [
         styles.categoryCard,
+        compact && styles.categoryCardWebPhone,
         selected && styles.categoryCardSelected,
         disabled && styles.categoryCardDisabled,
         pressed && !disabled && styles.pressed
       ]}
     >
-      <View style={styles.setupCategoryInner}>
+      <View style={[styles.setupCategoryInner, compact && styles.setupCategoryInnerWebPhone]}>
         <View pointerEvents="none" style={styles.setupCategoryGlow} />
         <View pointerEvents="none" style={styles.setupCategoryDots} />
         <View pointerEvents="none" style={styles.setupCategoryArcLeft} />
@@ -660,19 +662,19 @@ function CategorySelectCard({ category, selected, disabled, index, onPress, onIn
           )}
         </View>
 
-        <View pointerEvents="none" style={styles.setupCategoryTitleBar}>
+        <View pointerEvents="none" style={[styles.setupCategoryTitleBar, compact && styles.setupCategoryTitleBarWebPhone]}>
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.62}
-            style={styles.setupCategoryTitle}
+            style={[styles.setupCategoryTitle, compact && styles.setupCategoryTitleWebPhone]}
           >
             {category.title}
           </Text>
         </View>
 
         {category.comingSoon && (
-          <View pointerEvents="none" style={styles.soonBadge}>
+          <View pointerEvents="none" style={[styles.soonBadge, compact && styles.soonBadgeWebPhone]}>
             <Text style={styles.soonBadgeText}>قريباً</Text>
           </View>
         )}
@@ -685,11 +687,11 @@ function CategorySelectCard({ category, selected, disabled, index, onPress, onIn
       </View>
 
       {selected ? (
-        <View style={styles.selectedMark}>
+        <View style={[styles.selectedMark, compact && styles.selectedMarkWebPhone]}>
           <MaterialCommunityIcons name="check-bold" size={20} color={NAVY} />
         </View>
       ) : (
-        <View style={styles.orderMark}>
+        <View style={[styles.orderMark, compact && styles.orderMarkWebPhone]}>
           <Text style={styles.orderMarkText}>{index + 1}</Text>
         </View>
       )}
@@ -702,6 +704,7 @@ function CategorySelectCard({ category, selected, disabled, index, onPress, onIn
         }}
         style={({ pressed }) => [
           styles.hiddenInfoButton,
+          compact && styles.hiddenInfoButtonWebPhone,
           pressed && styles.hiddenInfoButtonPressed
         ]}
       >
@@ -923,6 +926,9 @@ export default function HintSetupScreen({
   onLeave,
   publicAppUrl = ''
 }) {
+  const { width, height } = useWindowDimensions();
+  const isWebPhonePortrait = Platform.OS === 'web' && width <= 560 && height >= width;
+
   const [serverCategories, setServerCategories] = useState([]);
 
   const fallbackCategories = useMemo(() => {
@@ -1298,7 +1304,7 @@ export default function HintSetupScreen({
               </View>
             </View>
 
-            <View style={styles.categoryGrid}>
+            <View style={[styles.categoryGrid, isWebPhonePortrait && styles.categoryGridWebPhone]}>
               {allCategories.map((category, index) => {
                 const selected = selectedCategories.includes(category.id);
                 const disabled = category.comingSoon || (!selected && selectedCategories.length >= REQUIRED_CATEGORIES);
@@ -1312,6 +1318,7 @@ export default function HintSetupScreen({
                     disabled={disabled}
                     onPress={() => toggleCategory(category.id)}
                     onInfo={setInfoCategory}
+                    compact={isWebPhonePortrait}
                   />
                 );
               })}
@@ -1914,6 +1921,12 @@ gameNameField: {
     justifyContent: 'center',
     gap: 14
   },
+  categoryGridWebPhone: {
+    justifyContent: 'space-between',
+    columnGap: 6,
+    rowGap: 10,
+    width: '100%'
+  },
   categoryCard: {
     width: 158,
     height: 202,
@@ -1927,6 +1940,15 @@ gameNameField: {
     shadowOffset: { width: 0, height: 5 },
     elevation: 4
   },
+  categoryCardWebPhone: {
+    width: '31.5%',
+    height: 148,
+    borderRadius: 17,
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3
+  },
   setupCategoryInner: {
     flex: 1,
     borderRadius: 22,
@@ -1935,6 +1957,10 @@ gameNameField: {
     backgroundColor: '#21008B',
     overflow: 'hidden',
     position: 'relative'
+  },
+  setupCategoryInnerWebPhone: {
+    borderRadius: 17,
+    borderWidth: 2
   },
   setupCategoryGlow: {
     position: 'absolute',
@@ -1991,6 +2017,10 @@ gameNameField: {
     justifyContent: 'center',
     paddingHorizontal: 8
   },
+  setupCategoryTitleBarWebPhone: {
+    height: 38,
+    paddingHorizontal: 4
+  },
   setupCategoryTitle: {
     color: WHITE,
     fontSize: 23,
@@ -2001,6 +2031,11 @@ gameNameField: {
     textShadowColor: 'rgba(0,0,0,0.24)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 3
+  },
+  setupCategoryTitleWebPhone: {
+    fontSize: 14,
+    lineHeight: 18,
+    textShadowRadius: 2
   },
   categoryShade: {
     display: 'none'
@@ -2044,6 +2079,13 @@ gameNameField: {
     elevation: 9,
     zIndex: 30
   },
+  selectedMarkWebPhone: {
+    top: -5,
+    right: -5,
+    width: 30,
+    height: 30,
+    borderWidth: 2
+  },
   orderMark: {
     position: 'absolute',
     top: -5,
@@ -2057,6 +2099,13 @@ gameNameField: {
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 30
+  },
+  orderMarkWebPhone: {
+    top: -4,
+    right: -4,
+    minWidth: 23,
+    height: 23,
+    borderWidth: 1.5
   },
   orderMarkText: {
     color: WHITE,
@@ -2081,6 +2130,13 @@ gameNameField: {
     shadowOffset: { width: 0, height: 3 },
     elevation: 20,
     zIndex: 50
+  },
+  hiddenInfoButtonWebPhone: {
+    top: -4,
+    left: -4,
+    width: 23,
+    height: 23,
+    borderWidth: 1.5
   },
   hiddenInfoButtonText: {
     color: WHITE,
@@ -2107,6 +2163,12 @@ gameNameField: {
     justifyContent: 'center',
     paddingHorizontal: 10,
     zIndex: 28
+  },
+  soonBadgeWebPhone: {
+    left: 5,
+    bottom: 43,
+    minHeight: 21,
+    paddingHorizontal: 7
   },
   soonBadgeText: {
     color: WHITE,

@@ -570,58 +570,115 @@ export default function HintCategoryBoard({
 
   return (
     <View style={[styles.board, isPhone && styles.boardPhone]}>
-      <View style={[styles.powerHeaderWrap, isPhone && styles.powerHeaderWrapPhone]}>
-        <TeamPowerUps
-          team={TEAMS.BLUE}
-          teamNames={teamNames}
-          powerUps={powerUps}
-          currentTurn={currentTurn}
-          selectedPowerUp={selectedPowerUp}
-          onSelectPowerUp={handleSelectPowerUp}
-          disabled={disabled}
-          isStealPick={isStealPick}
-        />
+      {isPhone ? (
+        <View style={styles.phonePowerHeaderStack}>
+          <View style={styles.header}>
+            <View style={styles.headerTitleRow}>
+              <Pressable
+                hitSlop={8}
+                onPress={() => setShowPowerHelp(true)}
+                style={({ pressed }) => [
+                  styles.powerHelpTitleButton,
+                  pressed && styles.pressed
+                ]}
+              >
+                <MaterialCommunityIcons name="alert-circle-outline" size={17} color={WHITE} />
+              </Pressable>
 
-        <View style={styles.header}>
-          <View style={styles.headerTitleRow}>
-            <Pressable
-              hitSlop={8}
-              onPress={() => setShowPowerHelp(true)}
-              style={({ pressed }) => [
-                styles.powerHelpTitleButton,
-                pressed && styles.pressed
-              ]}
-            >
-              <MaterialCommunityIcons name="alert-circle-outline" size={17} color={WHITE} />
-            </Pressable>
-
-            <Text style={styles.headerTitle}>
-              {isStealPick ? 'سرقة الدور' : 'اختاروا السؤال'}
+              <Text style={styles.headerTitle}>
+                {isStealPick ? 'سرقة الدور' : 'اختاروا السؤال'}
+              </Text>
+            </View>
+            <Text style={styles.headerSub}>
+              {isStealPick ? 'اختاروا سؤالاً من جهة الخصم' : 'النقاط تظهر حسب نظام كل فئة'}
             </Text>
+
+            <View style={styles.progressPill}>
+              <MaterialCommunityIcons name="format-list-checks" size={16} color={NAVY} />
+              <Text style={styles.progressText}>
+                المتبقي {totalCount ? `${Math.max(0, totalCount - completedCount)}/${totalCount}` : '-'}
+              </Text>
+            </View>
           </View>
-          <Text style={styles.headerSub}>
-            {isStealPick ? 'اختاروا سؤالاً من جهة الخصم' : 'النقاط تظهر حسب نظام كل فئة'}
-          </Text>
 
-          <View style={styles.progressPill}>
-            <MaterialCommunityIcons name="format-list-checks" size={16} color={NAVY} />
-            <Text style={styles.progressText}>
-              المتبقي {totalCount ? `${Math.max(0, totalCount - completedCount)}/${totalCount}` : '-'}
-            </Text>
+          <View style={styles.phonePowerTeamsRow}>
+            <TeamPowerUps
+              team={TEAMS.BLUE}
+              teamNames={teamNames}
+              powerUps={powerUps}
+              currentTurn={currentTurn}
+              selectedPowerUp={selectedPowerUp}
+              onSelectPowerUp={handleSelectPowerUp}
+              disabled={disabled}
+              isStealPick={isStealPick}
+            />
+
+            <TeamPowerUps
+              team={TEAMS.RED}
+              teamNames={teamNames}
+              powerUps={powerUps}
+              currentTurn={currentTurn}
+              selectedPowerUp={selectedPowerUp}
+              onSelectPowerUp={handleSelectPowerUp}
+              disabled={disabled}
+              isStealPick={isStealPick}
+            />
           </View>
         </View>
+      ) : (
+        <View style={styles.powerHeaderWrap}>
+          <TeamPowerUps
+            team={TEAMS.BLUE}
+            teamNames={teamNames}
+            powerUps={powerUps}
+            currentTurn={currentTurn}
+            selectedPowerUp={selectedPowerUp}
+            onSelectPowerUp={handleSelectPowerUp}
+            disabled={disabled}
+            isStealPick={isStealPick}
+          />
 
-        <TeamPowerUps
-          team={TEAMS.RED}
-          teamNames={teamNames}
-          powerUps={powerUps}
-          currentTurn={currentTurn}
-          selectedPowerUp={selectedPowerUp}
-          onSelectPowerUp={handleSelectPowerUp}
-          disabled={disabled}
-          isStealPick={isStealPick}
-        />
-      </View>
+          <View style={styles.header}>
+            <View style={styles.headerTitleRow}>
+              <Pressable
+                hitSlop={8}
+                onPress={() => setShowPowerHelp(true)}
+                style={({ pressed }) => [
+                  styles.powerHelpTitleButton,
+                  pressed && styles.pressed
+                ]}
+              >
+                <MaterialCommunityIcons name="alert-circle-outline" size={17} color={WHITE} />
+              </Pressable>
+
+              <Text style={styles.headerTitle}>
+                {isStealPick ? 'سرقة الدور' : 'اختاروا السؤال'}
+              </Text>
+            </View>
+            <Text style={styles.headerSub}>
+              {isStealPick ? 'اختاروا سؤالاً من جهة الخصم' : 'النقاط تظهر حسب نظام كل فئة'}
+            </Text>
+
+            <View style={styles.progressPill}>
+              <MaterialCommunityIcons name="format-list-checks" size={16} color={NAVY} />
+              <Text style={styles.progressText}>
+                المتبقي {totalCount ? `${Math.max(0, totalCount - completedCount)}/${totalCount}` : '-'}
+              </Text>
+            </View>
+          </View>
+
+          <TeamPowerUps
+            team={TEAMS.RED}
+            teamNames={teamNames}
+            powerUps={powerUps}
+            currentTurn={currentTurn}
+            selectedPowerUp={selectedPowerUp}
+            onSelectPowerUp={handleSelectPowerUp}
+            disabled={disabled}
+            isStealPick={isStealPick}
+          />
+        </View>
+      )}
 
       {disabled && (
         <Text style={styles.displayNotice}>
@@ -701,6 +758,21 @@ const styles = StyleSheet.create({
     paddingTop: 3
   },
 
+  phonePowerHeaderStack: {
+    width: '100%',
+    alignItems: 'stretch',
+    gap: 10,
+    paddingTop: 3
+  },
+
+  phonePowerTeamsRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+
   powerHeaderWrapPhone: {
     gap: 6
   },
@@ -755,6 +827,7 @@ const styles = StyleSheet.create({
   },
 
   powerCardsRow: {
+    width: '100%',
     flexDirection: 'row-reverse',
     justifyContent: 'center',
     gap: 4
@@ -981,7 +1054,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
     minWidth: 118,
-    alignSelf: 'center'
+    alignSelf: 'center',
+    maxWidth: '100%'
   },
 
   headerTitleRow: {
