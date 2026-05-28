@@ -34,9 +34,11 @@ export default function BoardGrid({ words, players, currentPlayer, currentTurn, 
 
   const tileHeight = isLandscapePhone
     ? Math.max(58, Math.min(Math.floor(tileWidth * 0.86), heightBasedTile, 70))
-    : isPhone
-      ? Math.max(52, Math.floor(tileWidth * 1.02))
-      : Math.max(62, Math.floor(tileWidth * 0.95));
+    : isPortraitPhone
+      ? Math.max(60, Math.floor(tileWidth * 1.18))
+      : isPhone
+        ? Math.max(52, Math.floor(tileWidth * 1.02))
+        : Math.max(62, Math.floor(tileWidth * 0.95));
 
   const isSpymaster = currentPlayer?.role === 'SPYMASTER';
 

@@ -200,17 +200,21 @@ export default function CardTile({
           <View pointerEvents="none" style={styles.backTopLine} />
 
           {showTeamLogo && (
-            <View style={[styles.teamLogo, { backgroundColor: palette.iconBg }]}>
+            <View style={[
+              styles.teamLogo,
+              compactText && styles.teamLogoCompact,
+              { backgroundColor: palette.iconBg }
+            ]}>
               <MaterialCommunityIcons
                 name={palette.icon}
-                size={15}
+                size={compactText ? 12 : 15}
                 color={palette.iconColor}
               />
             </View>
           )}
 
           {showNeutralIcon && (
-            <View style={styles.neutralMark}>
+            <View style={[styles.neutralMark, compactText && styles.neutralMarkCompact]}>
               <MaterialCommunityIcons
                 name="dots-horizontal"
                 size={17}
@@ -378,6 +382,15 @@ const styles = StyleSheet.create({
     elevation: 4
   },
 
+  teamLogoCompact: {
+    top: 3,
+    left: 3,
+    width: 20,
+    height: 20,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+
   neutralMark: {
     position: 'absolute',
     top: 4,
@@ -390,6 +403,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.10)',
     alignItems: 'center',
     justifyContent: 'center'
+  },
+
+  neutralMarkCompact: {
+    top: 3,
+    left: 3,
+    width: 18,
+    height: 18
   },
 
   typeEmoji: {
@@ -429,6 +449,7 @@ const styles = StyleSheet.create({
   backWordCompact: {
     fontSize: 10.2,
     lineHeight: 13,
-    maxWidth: '96%'
+    maxWidth: '92%',
+    marginTop: 8
   }
 });
