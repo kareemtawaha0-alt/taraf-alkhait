@@ -304,9 +304,9 @@ const styles = StyleSheet.create({
   },
 
   panelWebPhonePortrait: {
-    minHeight: 206,
-    padding: 11,
-    gap: 9
+    minHeight: 224,
+    padding: 12,
+    gap: 10
   },
 
   panelGlow: {
@@ -423,7 +423,10 @@ const styles = StyleSheet.create({
   wordInputWebPhonePortrait: {
     flex: 0,
     width: '100%',
-    height: 40
+    height: 50,
+    minHeight: 50,
+    paddingVertical: 10,
+    fontSize: 14
   },
 
   stepperBox: {
@@ -442,7 +445,7 @@ const styles = StyleSheet.create({
 
   stepperBoxWebPhonePortrait: {
     width: '100%',
-    height: 40,
+    height: 42,
     alignSelf: 'stretch',
     justifyContent: 'space-between',
     paddingHorizontal: 8
