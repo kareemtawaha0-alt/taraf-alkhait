@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -63,6 +64,77 @@ const LEGAL_LINKS = [
   { label: 'الاسترداد', path: '/refund-policy.html' },
   { label: 'تواصل معنا', path: '/contact.html' }
 ];
+
+const WORD_PACK_PRELOAD_IMAGES = [
+  require('../assets/word-packs/random.png'),
+  require('../assets/word-packs/football-hard.png'),
+  require('../assets/word-packs/entertainment-hard.png'),
+  require('../assets/word-packs/english.png')
+];
+
+function resolveImageUri(source) {
+  try {
+    const resolved = Image.resolveAssetSource?.(source);
+    return resolved?.uri || null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function preloadImageSource(source) {
+  const uri = resolveImageUri(source);
+
+  if (!uri || !Image.prefetch) return Promise.resolve(false);
+
+  return Image.prefetch(uri).catch(() => false);
+}
+
+function preloadImageBatch(sources = [], options = {}) {
+  const immediate = Number(options.immediate || 4);
+  const delay = Number(options.delay || 25);
+  const uniqueSources = [];
+  const seen = new Set();
+  const timers = [];
+
+  sources.filter(Boolean).forEach((source) => {
+    const uri = resolveImageUri(source);
+    if (!uri || seen.has(uri)) return;
+
+    seen.add(uri);
+    uniqueSources.push(source);
+  });
+
+  const run = () => {
+    uniqueSources.slice(0, immediate).forEach(preloadImageSource);
+
+    uniqueSources.slice(immediate).forEach((source, index) => {
+      const timer = setTimeout(() => {
+        preloadImageSource(source);
+      }, delay * (index + 1));
+
+      timers.push(timer);
+    });
+  };
+
+  let frameOrTimer = null;
+
+  if (typeof requestAnimationFrame === 'function') {
+    frameOrTimer = requestAnimationFrame(run);
+  } else {
+    frameOrTimer = setTimeout(run, 0);
+    timers.push(frameOrTimer);
+  }
+
+  return () => {
+    if (typeof cancelAnimationFrame === 'function' && frameOrTimer !== null) {
+      cancelAnimationFrame(frameOrTimer);
+    } else if (frameOrTimer !== null) {
+      clearTimeout(frameOrTimer);
+    }
+
+    timers.forEach(clearTimeout);
+  };
+}
 
 function openLegalPage(path) {
   if (typeof window !== 'undefined' && window.location?.origin) {
@@ -535,6 +607,13 @@ export default function LobbyScreen({
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showPremiumStore, setShowPremiumStore] = useState(false);
   const [openPremiumAfterLogin, setOpenPremiumAfterLogin] = useState(false);
+
+  useEffect(() => {
+    return preloadImageBatch(WORD_PACK_PRELOAD_IMAGES, {
+      immediate: 4,
+      delay: 25
+    });
+  }, []);
 
   useEffect(() => {
     if (defaultNickname) setNickname(defaultNickname);

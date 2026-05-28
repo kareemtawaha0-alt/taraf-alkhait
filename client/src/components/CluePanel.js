@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { fullTeamLabel } from '../utils/labels';
 
@@ -115,6 +115,9 @@ export default function CluePanel({
   onSendClue,
   onEndTurn
 }) {
+  const { width, height } = useWindowDimensions();
+  const isWebPhonePortrait = Platform.OS === 'web' && width <= 560 && height >= width;
+
   const [word, setWord] = useState('');
   const [count, setCount] = useState(1);
 
@@ -190,7 +193,7 @@ export default function CluePanel({
   };
 
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, isWebPhonePortrait && styles.panelWebPhonePortrait]}>
       <View pointerEvents="none" style={styles.panelGlow} />
 
       <View style={styles.headerRow}>
@@ -224,18 +227,18 @@ export default function CluePanel({
       )}
 
       {isLeader && !hasClue && isMyTurn && (
-        <View style={styles.formArea}>
-          <View style={styles.inputRow}>
+        <View style={[styles.formArea, isWebPhonePortrait && styles.formAreaWebPhonePortrait]}>
+          <View style={[styles.inputRow, isWebPhonePortrait && styles.inputRowWebPhonePortrait]}>
             <TextInput
               value={word}
               onChangeText={setWord}
               placeholder="كلمة اختيارية"
               placeholderTextColor="rgba(255,255,255,0.44)"
-              style={styles.wordInput}
+              style={[styles.wordInput, isWebPhonePortrait && styles.wordInputWebPhonePortrait]}
               textAlign="right"
             />
 
-            <View style={styles.stepperBox}>
+            <View style={[styles.stepperBox, isWebPhonePortrait && styles.stepperBoxWebPhonePortrait]}>
               <StepButton
                 icon="minus"
                 onPress={decreaseCount}
@@ -298,6 +301,12 @@ const styles = StyleSheet.create({
     shadowRadius: 11,
     shadowOffset: { width: 0, height: 5 },
     elevation: 4
+  },
+
+  panelWebPhonePortrait: {
+    minHeight: 206,
+    padding: 11,
+    gap: 9
   },
 
   panelGlow: {
@@ -379,10 +388,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
 
+  formAreaWebPhonePortrait: {
+    gap: 10,
+    justifyContent: 'flex-start'
+  },
+
   inputRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 7
+  },
+
+  inputRowWebPhonePortrait: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 8
   },
 
   wordInput: {
@@ -400,6 +420,12 @@ const styles = StyleSheet.create({
     outlineStyle: 'none'
   },
 
+  wordInputWebPhonePortrait: {
+    flex: 0,
+    width: '100%',
+    height: 40
+  },
+
   stepperBox: {
     width: 108,
     height: 38,
@@ -412,6 +438,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 4
+  },
+
+  stepperBoxWebPhonePortrait: {
+    width: '100%',
+    height: 40,
+    alignSelf: 'stretch',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8
   },
 
   countInput: {
