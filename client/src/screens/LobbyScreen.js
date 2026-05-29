@@ -530,7 +530,7 @@ function PremiumStoreModal({
         </View>
 
         <Text style={styles.premiumStoreNote}>
-          حالياً هذا شحن تجريبي داخلي بدون دفع حقيقي. لاحقاً سنربط نفس الباقات بالدفع الفعلي.
+          دفع بأمان 
         </Text>
 
         <View style={styles.storeActionsRow}>

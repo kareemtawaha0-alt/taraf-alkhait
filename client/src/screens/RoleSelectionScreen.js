@@ -283,7 +283,7 @@ function TopBarPopup({ type, lobbyCode, onClose, onShare, onContact }) {
     ? 'انسخ الكود أو شارك الرابط مع اللاعبين.'
     : isContact
       ? 'راسلنا بأي مشكلة أو اقتراح على الإيميل.'
-      : 'شرح سريع بنفس نظام البوب أب الجديد.';
+      : 'شرح سريع';
 
   const handlePrimaryPress = async () => {
     if (isShare) {
@@ -779,7 +779,7 @@ function PremiumStoreModal({
           </View>
 
           <Text style={styles.premiumStoreNote}>
-            الدفع الحقيقي غير مربوط حالياً. حالياً اشحن الرصيد من لوحة الأدمن، ولا يوجد شحن تجريبي مجاني.
+              دفع حقيقي بأمان.
           </Text>
 
           <View style={styles.premiumStoreActions}>

@@ -885,8 +885,8 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
     : isContact
       ? 'راسلنا بأي مشكلة أو اقتراح على الإيميل.'
       : isGame
-        ? 'شرح سريع لطريقة اللعب داخل جولة هنت.'
-        : 'شرح سريع لتجهيز لعبة هنت قبل البداية.';
+        ? 'شرح سريع لطريقة اللعب داخل جولة راس براس.'
+        : 'شرح سريع لتجهيز لعبة راس براس قبل البداية.';
 
   const rules = isGame
     ? [

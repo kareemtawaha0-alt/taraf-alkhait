@@ -186,7 +186,7 @@ function TopBarPopup({ type, lobbyCode, onClose, onShare, onContact }) {
     ? 'انسخ الكود أو شارك الرابط مع اللاعبين.'
     : isContact
       ? 'راسلنا بأي مشكلة أو اقتراح على الإيميل.'
-      : 'شرح سريع بنفس نظام البوب أب الجديد.';
+      : 'شرح سريع';
 
   const handlePrimaryPress = async () => {
     if (isShare) {
@@ -343,7 +343,7 @@ export default function GameScreen({
 
   const restartButtonTitle = hasRequestedRestart
     ? `طلبك وصل (${restartVoteCount}/${restartVoteTotal})`
-    : `رجوع للاختيار (${restartVoteCount}/${restartVoteTotal})`;
+    : `رجوع لاعادة اللعب (${restartVoteCount}/${restartVoteTotal})`;
 
   const [showGameOverPopup, setShowGameOverPopup] = useState(false);
   const popupOpacity = useRef(new Animated.Value(0)).current;
