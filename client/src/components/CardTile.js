@@ -66,6 +66,60 @@ function shouldShowTeamLogo(type) {
   return type === 'RED' || type === 'BLUE' || type === 'ASSASSIN';
 }
 
+function buildCardDisplayLines(value) {
+  const parts = String(value || '').trim().split(/\s+/).filter(Boolean);
+
+  if (parts.length <= 1) {
+    return [parts[0] || ''];
+  }
+
+  if (parts.length === 2) {
+    return parts;
+  }
+
+  const middle = Math.ceil(parts.length / 2);
+  return [
+    parts.slice(0, middle).join(' '),
+    parts.slice(middle).join(' ')
+  ];
+}
+
+function WordLines({ lines, variant, compact, color }) {
+  const isBack = variant === 'back';
+  const isMultiLine = lines.length > 1;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.wordLinesBox,
+        isBack && styles.wordLinesBoxBack,
+        isBack && compact && styles.wordLinesBoxBackCompact,
+        isBack && isMultiLine && styles.wordLinesBoxBackMultiLine,
+        isMultiLine && styles.wordLinesBoxMultiLine
+      ]}
+    >
+      {lines.map((line, index) => (
+        <Text
+          key={`${variant}-${index}-${line}`}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={compact || isMultiLine ? 0.52 : 0.72}
+          ellipsizeMode="clip"
+          style={[
+            isBack ? styles.backWord : styles.frontWord,
+            compact && (isBack ? styles.backWordCompact : styles.frontWordCompact),
+            isMultiLine && (isBack ? styles.backWordMultiLine : styles.frontWordMultiLine),
+            color ? { color } : null
+          ]}
+        >
+          {line}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 export default function CardTile({
   word,
   size,
@@ -81,6 +135,7 @@ export default function CardTile({
   const tileWidth = width || size || 72;
   const tileHeight = height || size || 72;
   const compactText = tileWidth < 58;
+  const displayLines = buildCardDisplayLines(word.text);
 
   const palette = getTypeStyle(word.type);
   const showEmoji = false;
@@ -167,18 +222,11 @@ export default function CardTile({
           <View pointerEvents="none" style={styles.frontGlow} />
           <View pointerEvents="none" style={styles.frontCorner} />
 
-          <Text
-            numberOfLines={compactText ? 1 : 2}
-            adjustsFontSizeToFit
-            minimumFontScale={compactText ? 0.52 : 0.72}
-            ellipsizeMode="clip"
-            style={[
-              styles.frontWord,
-              compactText && styles.frontWordCompact
-            ]}
-          >
-            {word.text}
-          </Text>
+          <WordLines
+            lines={displayLines}
+            variant="front"
+            compact={compactText}
+          />
         </Animated.View>
 
         <Animated.View
@@ -229,19 +277,12 @@ export default function CardTile({
             </Text>
           )}
 
-          <Text
-            numberOfLines={compactText ? 1 : 2}
-            adjustsFontSizeToFit
-            minimumFontScale={compactText ? 0.52 : 0.72}
-            ellipsizeMode="clip"
-            style={[
-              styles.backWord,
-              compactText && styles.backWordCompact,
-              { color: palette.text }
-            ]}
-          >
-            {word.text}
-          </Text>
+          <WordLines
+            lines={displayLines}
+            variant="back"
+            compact={compactText}
+            color={palette.text}
+          />
 
           {showSpymasterRevealedMark && (
             <View pointerEvents="none" style={styles.spymasterRevealedOverlay}>
@@ -418,6 +459,28 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
 
+  wordLinesBox: {
+    width: '96%',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  wordLinesBoxMultiLine: {
+    gap: 0
+  },
+
+  wordLinesBoxBack: {
+    width: '92%'
+  },
+
+  wordLinesBoxBackCompact: {
+    marginTop: 8
+  },
+
+  wordLinesBoxBackMultiLine: {
+    marginTop: 8
+  },
+
   frontWord: {
     color: NAVY,
     fontSize: 12.8,
@@ -432,6 +495,12 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     lineHeight: 13,
     maxWidth: '98%'
+  },
+
+  frontWordMultiLine: {
+    fontSize: 10.3,
+    lineHeight: 12.2,
+    maxWidth: '100%'
   },
 
   backWord: {
@@ -449,7 +518,12 @@ const styles = StyleSheet.create({
   backWordCompact: {
     fontSize: 10.2,
     lineHeight: 13,
-    maxWidth: '92%',
-    marginTop: 8
+    maxWidth: '100%'
+  },
+
+  backWordMultiLine: {
+    fontSize: 9.7,
+    lineHeight: 11.5,
+    maxWidth: '100%'
   }
 });
