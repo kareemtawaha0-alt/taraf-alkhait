@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AppButton from '../components/AppButton';
 import BrandLogo3D from '../components/BrandLogo3D';
@@ -283,7 +283,7 @@ function TopBarPopup({ type, lobbyCode, onClose, onShare, onContact }) {
     ? 'انسخ الكود أو شارك الرابط مع اللاعبين.'
     : isContact
       ? 'راسلنا بأي مشكلة أو اقتراح على الإيميل.'
-      : 'شرح سريع';
+      : 'شرح سريع بنفس نظام البوب أب الجديد.';
 
   const handlePrimaryPress = async () => {
     if (isShare) {
@@ -443,7 +443,7 @@ function TeamTexture({ team }) {
   );
 }
 
-function PackButton({ pack, selected, disabled, onPress }) {
+function PackButton({ pack, selected, disabled, onPress, tall = false }) {
   const imageSource = WORD_PACK_IMAGES[pack.id];
 
   return (
@@ -452,12 +452,18 @@ function PackButton({ pack, selected, disabled, onPress }) {
       onPress={onPress}
       style={({ pressed }) => [
         styles.packCard,
+        tall && styles.packCardWebPhonePortrait,
         selected && styles.packCardSelected,
         disabled && styles.disabledPack,
         pressed && !disabled && styles.pressed
       ]}
     >
-      <Image source={imageSource} style={styles.packCardImage} resizeMode="cover" fadeDuration={0} />
+      <Image
+        source={imageSource}
+        style={[styles.packCardImage, tall && styles.packCardImageWebPhonePortrait]}
+        resizeMode="cover"
+        fadeDuration={0}
+      />
 
       {selected && (
         <View style={styles.packSelectedMark}>
@@ -779,7 +785,7 @@ function PremiumStoreModal({
           </View>
 
           <Text style={styles.premiumStoreNote}>
-              دفع حقيقي بأمان.
+            الدفع الحقيقي غير مربوط حالياً. حالياً اشحن الرصيد من لوحة الأدمن، ولا يوجد شحن تجريبي مجاني.
           </Text>
 
           <View style={styles.premiumStoreActions}>
@@ -1087,6 +1093,9 @@ export default function RoleSelectionScreen({
   onStartGame,
   onLeave
 }) {
+  const { width, height } = useWindowDimensions();
+  const isWebPhonePortrait = Platform.OS === 'web' && width <= 560 && height >= width;
+
   const isHost = !isDisplayMode && currentPlayer?.clientId === game.hostClientId;
   const selectedWordPack = game.wordPack || 'random';
   const teamNames = game.teamNames || {};
@@ -1272,6 +1281,7 @@ export default function RoleSelectionScreen({
                 selected={selectedWordPack === pack.id}
                 disabled={!isHost}
                 onPress={() => onSelectWordPack(pack.id)}
+                tall={isWebPhonePortrait}
               />
             ))}
           </View>
@@ -2242,10 +2252,19 @@ packCard: {
   elevation: 3
 },
 
+packCardWebPhonePortrait: {
+  aspectRatio: 1.85,
+  borderRadius: 14
+},
+
 packCardImage: {
   width: '100%',
   height: '100%',
   borderRadius: 13
+},
+
+packCardImageWebPhonePortrait: {
+  borderRadius: 14
 },
 
 packCardSelected: {

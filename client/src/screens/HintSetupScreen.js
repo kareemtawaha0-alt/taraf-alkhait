@@ -836,7 +836,7 @@ function PremiumStoreModal({
           </View>
 
           <Text style={styles.premiumStoreNote}>
-            الدفع الحقيقي غير مربوط حالياً. حالياً اشحن الرصيد من لوحة الأدمن، ولا يوجد شحن تجريبي مجاني.
+            دفع حقيقي بأمان.
           </Text>
 
           <View style={styles.premiumStoreActions}>
