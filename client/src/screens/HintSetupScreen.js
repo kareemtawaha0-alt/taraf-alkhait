@@ -423,6 +423,7 @@ function AuthModal({
   onClose,
   onSignIn,
   onSignUp,
+  onResetPassword,
   isAuthConfigured,
   afterSuccess
 }) {
@@ -431,11 +432,13 @@ function AuthModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!visible) {
       setAuthError('');
+      setAuthNotice('');
       setLoading(false);
       return;
     }
@@ -470,6 +473,7 @@ function AuthModal({
 
     setLoading(true);
     setAuthError('');
+    setAuthNotice('');
 
     try {
       if (mode === 'signup') {
@@ -483,6 +487,35 @@ function AuthModal({
       onClose?.();
     } catch (error) {
       setAuthError(error?.message || 'تعذر تسجيل الدخول.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+
+    if (!isAuthConfigured || !onResetPassword) {
+      setAuthError('استرجاع كلمة السر غير مفعّل حالياً.');
+      setAuthNotice('');
+      return;
+    }
+
+    if (!cleanEmail) {
+      setAuthError('اكتب الإيميل أولاً ثم اضغط نسيت كلمة السر.');
+      setAuthNotice('');
+      return;
+    }
+
+    setLoading(true);
+    setAuthError('');
+    setAuthNotice('');
+
+    try {
+      await onResetPassword?.({ email: cleanEmail });
+      setAuthNotice('إذا كان الإيميل مسجل، أرسلنا لك رابط إعادة تعيين كلمة السر.');
+    } catch (error) {
+      setAuthError(error?.message || 'تعذر إرسال رابط إعادة تعيين كلمة السر.');
     } finally {
       setLoading(false);
     }
@@ -508,6 +541,10 @@ function AuthModal({
 
 <Text style={[styles.modalBody, styles.authModalBodyWhite]}>
   سجّل دخولك حتى تستخدم Premium من نفس الرصيد في كود نيمز و راس براس.
+</Text>
+
+<Text style={styles.authHintText}>
+  استخدم بريدًا حقيقيًا تستطيع فتحه، لأنه ضروري لاسترجاع كلمة السر ورصيد Premium.
 </Text>
 
         {mode === 'signup' && (
@@ -539,6 +576,7 @@ function AuthModal({
           secureTextEntry
         />
 
+        {!!authNotice && <Text style={styles.authNoticeText}>{authNotice}</Text>}
         {!!authError && <Text style={styles.authErrorText}>{authError}</Text>}
 
         <Pressable
@@ -560,9 +598,22 @@ function AuthModal({
           </Text>
         </Pressable>
 
+        {mode === 'signin' && (
+          <Pressable
+            onPress={handleForgotPassword}
+            disabled={loading}
+            style={({ pressed }) => [styles.authSwitchButton, pressed && !loading && styles.pressed]}
+          >
+            <Text style={styles.authSwitchText}>
+              نسيت كلمة السر؟
+            </Text>
+          </Pressable>
+        )}
+
         <Pressable
           onPress={() => {
             setAuthError('');
+            setAuthNotice('');
             setMode((current) => (current === 'signup' ? 'signin' : 'signup'));
           }}
           style={({ pressed }) => [styles.authSwitchButton, pressed && styles.pressed]}
@@ -919,6 +970,7 @@ export default function HintSetupScreen({
   isAuthConfigured = false,
   onAuthSignIn,
   onAuthSignUp,
+  onAuthResetPassword,
   onPremiumPurchasePackage,
   onPremiumTestPurchase,
   onRefreshPremiumWallet,
@@ -1424,6 +1476,7 @@ export default function HintSetupScreen({
         isAuthConfigured={isAuthConfigured}
         onSignIn={onAuthSignIn}
         onSignUp={onAuthSignUp}
+        onResetPassword={onAuthResetPassword}
         afterSuccess={() => {
           if (pendingPremiumAfterLogin) {
             setContentTier('PREMIUM');
@@ -2563,6 +2616,23 @@ gameNameField: {
     fontWeight: '900',
     textAlign: 'center',
     writingDirection: 'rtl'
+  },
+  authNoticeText: {
+    color: '#B9F7C9',
+    fontSize: 13,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+  authHintText: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 11,
+    lineHeight: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: -4,
+    marginBottom: 2
   },
   authSubmitButton: {
     minHeight: 50,

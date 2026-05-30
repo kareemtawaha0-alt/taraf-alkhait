@@ -285,17 +285,20 @@ function AuthStatusCard({ authUser, authLoading, premiumWallet, walletLoading, i
   );
 }
 
-function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, afterSuccess }) {
+function AuthModal({ visible, onClose, onSignIn, onSignUp, onResetPassword, isAuthConfigured, afterSuccess }) {
   const [mode, setMode] = useState('signin');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!visible) {
       setAuthError('');
+      setAuthNotice('');
+      setPassword('');
       setLoading(false);
       return;
     }
@@ -330,6 +333,7 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
 
     setLoading(true);
     setAuthError('');
+    setAuthNotice('');
 
     try {
       if (mode === 'signup') {
@@ -343,6 +347,35 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
       onClose?.();
     } catch (error) {
       setAuthError(error?.message || 'تعذر تسجيل الدخول.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+
+    if (!isAuthConfigured || !onResetPassword) {
+      setAuthError('استرجاع كلمة السر غير مفعّل حالياً.');
+      setAuthNotice('');
+      return;
+    }
+
+    if (!cleanEmail) {
+      setAuthError('اكتب الإيميل أولاً ثم اضغط نسيت كلمة السر.');
+      setAuthNotice('');
+      return;
+    }
+
+    setLoading(true);
+    setAuthError('');
+    setAuthNotice('');
+
+    try {
+      await onResetPassword?.({ email: cleanEmail });
+      setAuthNotice('إذا كان الإيميل مسجل، أرسلنا لك رابط إعادة تعيين كلمة السر.');
+    } catch (error) {
+      setAuthError(error?.message || 'تعذر إرسال رابط إعادة تعيين كلمة السر.');
     } finally {
       setLoading(false);
     }
@@ -369,6 +402,10 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
 
           <Text style={styles.authModalSubtitle}>
             الحساب اختياري الآن، ورح نستخدمه لحفظ رصيد ألعاب Premium.
+          </Text>
+
+          <Text style={styles.authModalHint}>
+            استخدم بريدًا حقيقيًا تستطيع فتحه، لأنه ضروري لاسترجاع كلمة السر ورصيد Premium.
           </Text>
 
           {mode === 'signup' && (
@@ -400,6 +437,7 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
             secureTextEntry
           />
 
+          {!!authNotice && <Text style={styles.authNoticeText}>{authNotice}</Text>}
           {!!authError && <Text style={styles.authErrorText}>{authError}</Text>}
 
           <ActionButton
@@ -409,9 +447,22 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
             onPress={submit}
           />
 
+          {mode === 'signin' && (
+            <Pressable
+              onPress={handleForgotPassword}
+              disabled={loading}
+              style={({ pressed }) => [styles.authSwitchButton, pressed && !loading && styles.buttonPressed]}
+            >
+              <Text style={styles.authSwitchText}>
+                نسيت كلمة السر؟
+              </Text>
+            </Pressable>
+          )}
+
           <Pressable
             onPress={() => {
               setAuthError('');
+              setAuthNotice('');
               setMode((current) => (current === 'signup' ? 'signin' : 'signup'));
             }}
             style={({ pressed }) => [styles.authSwitchButton, pressed && styles.buttonPressed]}
@@ -592,6 +643,7 @@ export default function LobbyScreen({
   isAuthConfigured = false,
   onAuthSignIn,
   onAuthSignUp,
+  onAuthResetPassword,
   onAuthSignOut,
   onRefreshPremiumWallet,
   onPremiumPurchasePackage,
@@ -789,6 +841,7 @@ export default function LobbyScreen({
         isAuthConfigured={isAuthConfigured}
         onSignIn={onAuthSignIn}
         onSignUp={onAuthSignUp}
+        onResetPassword={onAuthResetPassword}
         afterSuccess={() => {
           if (openPremiumAfterLogin) {
             setShowPremiumStore(true);
@@ -1182,7 +1235,26 @@ content: {
     writingDirection: 'rtl',
     lineHeight: 19,
     marginTop: 6,
+    marginBottom: 8
+  },
+
+  authModalHint: {
+    color: 'rgba(255,255,255,0.66)',
+    fontSize: 11,
+    lineHeight: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl',
     marginBottom: 14
+  },
+
+  authNoticeText: {
+    color: '#B9F7C9',
+    fontSize: 13,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginBottom: 8
   },
 
   authErrorText: {

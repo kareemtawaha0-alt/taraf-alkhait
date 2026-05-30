@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io } from 'socket.io-client';
 import { getInitialLobbyCodeFromUrl } from './src/utils/inviteLink';
@@ -122,6 +122,93 @@ function RejoinPlayerModal({ visible, message, candidates, onSelect, onClose }) 
   );
 }
 
+function PasswordResetModal({
+  visible,
+  loading,
+  error,
+  notice,
+  password,
+  confirmPassword,
+  onChangePassword,
+  onChangeConfirmPassword,
+  onSubmit,
+  onClose
+}) {
+  if (!visible) return null;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <View style={styles.rejoinLayer}>
+        <View style={styles.rejoinCard}>
+          <Text style={styles.rejoinTitle}>تغيير كلمة السر</Text>
+          <Text style={styles.rejoinMessage}>
+            اكتب كلمة سر جديدة لحسابك. بعد الحفظ تقدر تستخدم نفس الحساب ورصيد Premium.
+          </Text>
+
+          <View style={styles.passwordResetFieldBlock}>
+            <Text style={styles.passwordResetLabel}>كلمة السر الجديدة</Text>
+            <TextInput
+              value={password}
+              onChangeText={onChangePassword}
+              placeholder="6 أحرف على الأقل"
+              placeholderTextColor="rgba(255,255,255,0.42)"
+              style={styles.passwordResetInput}
+              textAlign="right"
+              autoCapitalize="none"
+              secureTextEntry
+            />
+          </View>
+
+          <View style={styles.passwordResetFieldBlock}>
+            <Text style={styles.passwordResetLabel}>تأكيد كلمة السر</Text>
+            <TextInput
+              value={confirmPassword}
+              onChangeText={onChangeConfirmPassword}
+              placeholder="أعد كتابة كلمة السر"
+              placeholderTextColor="rgba(255,255,255,0.42)"
+              style={styles.passwordResetInput}
+              textAlign="right"
+              autoCapitalize="none"
+              secureTextEntry
+            />
+          </View>
+
+          {!!notice && <Text style={styles.passwordResetNotice}>{notice}</Text>}
+          {!!error && <Text style={styles.passwordResetError}>{error}</Text>}
+
+          <Pressable
+            disabled={loading}
+            onPress={onSubmit}
+            style={({ pressed }) => [
+              styles.passwordResetPrimaryButton,
+              loading && styles.passwordResetDisabled,
+              pressed && !loading && styles.rejoinPressed
+            ]}
+          >
+            <Text style={styles.passwordResetPrimaryText}>
+              {loading ? 'جاري الحفظ...' : 'حفظ كلمة السر الجديدة'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            disabled={loading}
+            onPress={onClose}
+            style={({ pressed }) => [styles.rejoinCloseButton, pressed && !loading && styles.rejoinPressed]}
+          >
+            <Text style={styles.rejoinCloseText}>إغلاق</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+
 export default function App() {
   const serverUrl = useMemo(() => getServerUrl(), []);
 
@@ -144,6 +231,12 @@ export default function App() {
   const [premiumWallet, setPremiumWallet] = useState(null);
   const [walletLoading, setWalletLoading] = useState(false);
   const [rejoinPrompt, setRejoinPrompt] = useState(null);
+  const [passwordResetVisible, setPasswordResetVisible] = useState(false);
+  const [passwordResetValue, setPasswordResetValue] = useState('');
+  const [passwordResetConfirm, setPasswordResetConfirm] = useState('');
+  const [passwordResetError, setPasswordResetError] = useState('');
+  const [passwordResetNotice, setPasswordResetNotice] = useState('');
+  const [passwordResetLoading, setPasswordResetLoading] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -210,15 +303,37 @@ export default function App() {
     supabase.auth.getSession()
       .then(({ data }) => {
         if (!mounted) return;
+
         setAuthUser(data?.session?.user || null);
+
+        const isUpdatePasswordUrl =
+          typeof window !== 'undefined' &&
+          window.location?.search?.includes('mode=update-password');
+
+        if (data?.session && isUpdatePasswordUrl) {
+          setPasswordResetVisible(true);
+          setPasswordResetValue('');
+          setPasswordResetConfirm('');
+          setPasswordResetError('');
+          setPasswordResetNotice('');
+        }
       })
       .finally(() => {
         if (mounted) setAuthLoading(false);
       });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
+
       setAuthUser(session?.user || null);
+
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordResetVisible(true);
+        setPasswordResetValue('');
+        setPasswordResetConfirm('');
+        setPasswordResetError('');
+        setPasswordResetNotice('');
+      }
     });
 
     return () => {
@@ -372,6 +487,95 @@ export default function App() {
       setAuthLoading(false);
     }
   }, [loadPremiumWallet]);
+
+  const sendPasswordResetEmail = useCallback(async ({ email }) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('إعدادات Supabase غير موجودة في client/.env');
+    }
+
+    const cleanEmail = String(email || '').trim().toLowerCase();
+
+    if (!cleanEmail) {
+      throw new Error('اكتب الإيميل أولاً.');
+    }
+
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin.replace(/\/$/, '')
+        : String(process.env.EXPO_PUBLIC_APP_URL || '').replace(/\/$/, '');
+
+    const redirectTo = origin ? `${origin}/?mode=update-password` : undefined;
+
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+      cleanEmail,
+      redirectTo ? { redirectTo } : undefined
+    );
+
+    if (resetError) throw resetError;
+
+    return true;
+  }, []);
+
+  const closePasswordResetModal = useCallback(() => {
+    setPasswordResetVisible(false);
+    setPasswordResetValue('');
+    setPasswordResetConfirm('');
+    setPasswordResetError('');
+    setPasswordResetNotice('');
+    setPasswordResetLoading(false);
+  }, []);
+
+  const submitPasswordReset = useCallback(async () => {
+    const nextPassword = String(passwordResetValue || '').trim();
+    const confirmPassword = String(passwordResetConfirm || '').trim();
+
+    if (!isSupabaseConfigured || !supabase) {
+      setPasswordResetError('إعدادات Supabase غير موجودة في client/.env');
+      return;
+    }
+
+    if (nextPassword.length < 6) {
+      setPasswordResetError('كلمة السر لازم تكون 6 أحرف على الأقل.');
+      setPasswordResetNotice('');
+      return;
+    }
+
+    if (nextPassword !== confirmPassword) {
+      setPasswordResetError('تأكيد كلمة السر غير مطابق.');
+      setPasswordResetNotice('');
+      return;
+    }
+
+    setPasswordResetLoading(true);
+    setPasswordResetError('');
+    setPasswordResetNotice('');
+
+    try {
+      const { data, error: updateError } = await supabase.auth.updateUser({
+        password: nextPassword
+      });
+
+      if (updateError) throw updateError;
+
+      setAuthUser(data?.user || authUser || null);
+      setPasswordResetNotice('تم تغيير كلمة السر بنجاح.');
+      setPasswordResetValue('');
+      setPasswordResetConfirm('');
+
+      setTimeout(() => {
+        closePasswordResetModal();
+      }, 900);
+    } catch (error) {
+      setPasswordResetError(error?.message || 'تعذر تغيير كلمة السر.');
+    } finally {
+      setPasswordResetLoading(false);
+    }
+  }, [
+    authUser,
+    closePasswordResetModal,
+    passwordResetConfirm,
+    passwordResetValue
+  ]);
 
   const signOutAuth = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -958,6 +1162,7 @@ export default function App() {
             onPremiumPurchasePackage={null}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
+            onAuthResetPassword={sendPasswordResetEmail}
             onAuthSignOut={signOutAuth}
             onCreateRoom={createRoom}
             onJoinRoom={joinRoom}
@@ -975,6 +1180,7 @@ export default function App() {
             isAuthConfigured={isSupabaseConfigured}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
+            onAuthResetPassword={sendPasswordResetEmail}
             onPremiumPurchasePackage={null}
             onRefreshPremiumWallet={loadPremiumWallet}
             onStartHintGame={startHintGame}
@@ -1008,6 +1214,7 @@ export default function App() {
             isAuthConfigured={isSupabaseConfigured}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
+            onAuthResetPassword={sendPasswordResetEmail}
             onPremiumPurchasePackage={null}
             onRefreshPremiumWallet={loadPremiumWallet}
             onChooseRole={chooseRole}
@@ -1032,6 +1239,19 @@ export default function App() {
           />
         )}
       </View>
+
+      <PasswordResetModal
+        visible={passwordResetVisible}
+        loading={passwordResetLoading}
+        error={passwordResetError}
+        notice={passwordResetNotice}
+        password={passwordResetValue}
+        confirmPassword={passwordResetConfirm}
+        onChangePassword={setPasswordResetValue}
+        onChangeConfirmPassword={setPasswordResetConfirm}
+        onSubmit={submitPasswordReset}
+        onClose={closePasswordResetModal}
+      />
 
       <RejoinPlayerModal
         visible={!!rejoinPrompt}
@@ -1152,6 +1372,77 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     textAlign: 'center',
     writingDirection: 'rtl'
+  },
+
+  passwordResetFieldBlock: {
+    width: '100%',
+    gap: 5,
+    marginTop: 8
+  },
+
+  passwordResetLabel: {
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  passwordResetInput: {
+    width: '100%',
+    minHeight: 46,
+    borderRadius: 16,
+    borderWidth: 1.1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
+    paddingHorizontal: 12,
+    writingDirection: 'rtl',
+    outlineStyle: 'none'
+  },
+
+  passwordResetNotice: {
+    color: '#B9F7C9',
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 10
+  },
+
+  passwordResetError: {
+    color: '#FFB3B3',
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 10
+  },
+
+  passwordResetPrimaryButton: {
+    width: '100%',
+    minHeight: 46,
+    borderRadius: 16,
+    backgroundColor: '#FF8A1F',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12
+  },
+
+  passwordResetPrimaryText: {
+    color: '#102A63',
+    fontSize: 14,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  passwordResetDisabled: {
+    opacity: 0.58
   },
 
   rejoinPressed: {

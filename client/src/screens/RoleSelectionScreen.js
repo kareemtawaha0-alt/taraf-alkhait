@@ -510,17 +510,19 @@ function TierChoiceButton({ title, subtitle, icon, selected, disabled, onPress }
   );
 }
 
-function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, afterSuccess }) {
+function AuthModal({ visible, onClose, onSignIn, onSignUp, onResetPassword, isAuthConfigured, afterSuccess }) {
   const [mode, setMode] = useState('signin');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!visible) {
       setAuthError('');
+      setAuthNotice('');
       setPassword('');
       setLoading(false);
       return;
@@ -556,6 +558,7 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
 
     setLoading(true);
     setAuthError('');
+    setAuthNotice('');
 
     try {
       if (mode === 'signup') {
@@ -580,6 +583,35 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
     }
   };
 
+  const handleForgotPassword = async () => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+
+    if (!isAuthConfigured || !onResetPassword) {
+      setAuthError('استرجاع كلمة السر غير مفعّل حالياً.');
+      setAuthNotice('');
+      return;
+    }
+
+    if (!cleanEmail) {
+      setAuthError('اكتب الإيميل أولاً ثم اضغط نسيت كلمة السر.');
+      setAuthNotice('');
+      return;
+    }
+
+    setLoading(true);
+    setAuthError('');
+    setAuthNotice('');
+
+    try {
+      await onResetPassword?.({ email: cleanEmail });
+      setAuthNotice('إذا كان الإيميل مسجل، أرسلنا لك رابط إعادة تعيين كلمة السر.');
+    } catch (error) {
+      setAuthError(error?.message || 'تعذر إرسال رابط إعادة تعيين كلمة السر.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!visible) return null;
 
   return (
@@ -593,6 +625,10 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
 
         <Text style={styles.authModalSubtitle}>
           سجّل دخولك حتى تستخدم Premium من نفس الرصيد في كود نيمز و راس براس.
+        </Text>
+
+        <Text style={styles.authModalHint}>
+          استخدم بريدًا حقيقيًا تستطيع فتحه، لأنه ضروري لاسترجاع كلمة السر ورصيد Premium.
         </Text>
 
         {mode === 'signup' && (
@@ -634,6 +670,7 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
           secureTextEntry
         />
 
+        {!!authNotice && <Text style={styles.authModalNotice}>{authNotice}</Text>}
         {!!authError && <Text style={styles.authModalError}>{authError}</Text>}
 
         <Pressable
@@ -650,9 +687,22 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, isAuthConfigured, aft
           </Text>
         </Pressable>
 
+        {mode === 'signin' && (
+          <Pressable
+            onPress={handleForgotPassword}
+            disabled={loading}
+            style={({ pressed }) => [styles.authModalSwitchButton, pressed && !loading && styles.pressed]}
+          >
+            <Text style={styles.authModalSwitchText}>
+              نسيت كلمة السر؟
+            </Text>
+          </Pressable>
+        )}
+
         <Pressable
           onPress={() => {
             setAuthError('');
+            setAuthNotice('');
             setMode(mode === 'signup' ? 'signin' : 'signup');
           }}
           disabled={loading}
@@ -1085,6 +1135,7 @@ export default function RoleSelectionScreen({
   isAuthConfigured = false,
   onAuthSignIn,
   onAuthSignUp,
+  onAuthResetPassword,
   onPremiumPurchasePackage,
   onRefreshPremiumWallet,
   onChooseRole,
@@ -1524,6 +1575,7 @@ export default function RoleSelectionScreen({
         onClose={() => setShowAuthModal(false)}
         onSignIn={onAuthSignIn}
         onSignUp={onAuthSignUp}
+        onResetPassword={onAuthResetPassword}
         isAuthConfigured={isAuthConfigured}
         afterSuccess={async () => {
           const wallet = await onRefreshPremiumWallet?.();
@@ -2069,6 +2121,24 @@ modePillText: {
     fontWeight: '900',
     textAlign: 'right',
     writingDirection: 'rtl'
+  },
+
+  authModalNotice: {
+    color: '#B9F7C9',
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  authModalHint: {
+    color: 'rgba(255,255,255,0.66)',
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: -3
   },
 
   authModalPrimaryButton: {
