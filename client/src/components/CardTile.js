@@ -66,60 +66,6 @@ function shouldShowTeamLogo(type) {
   return type === 'RED' || type === 'BLUE' || type === 'ASSASSIN';
 }
 
-function buildCardDisplayLines(value) {
-  const parts = String(value || '').trim().split(/\s+/).filter(Boolean);
-
-  if (parts.length <= 1) {
-    return [parts[0] || ''];
-  }
-
-  if (parts.length === 2) {
-    return parts;
-  }
-
-  const middle = Math.ceil(parts.length / 2);
-  return [
-    parts.slice(0, middle).join(' '),
-    parts.slice(middle).join(' ')
-  ];
-}
-
-function WordLines({ lines, variant, compact, color }) {
-  const isBack = variant === 'back';
-  const isMultiLine = lines.length > 1;
-
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.wordLinesBox,
-        isBack && styles.wordLinesBoxBack,
-        isBack && compact && styles.wordLinesBoxBackCompact,
-        isBack && isMultiLine && styles.wordLinesBoxBackMultiLine,
-        isMultiLine && styles.wordLinesBoxMultiLine
-      ]}
-    >
-      {lines.map((line, index) => (
-        <Text
-          key={`${variant}-${index}-${line}`}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={compact || isMultiLine ? 0.52 : 0.72}
-          ellipsizeMode="clip"
-          style={[
-            isBack ? styles.backWord : styles.frontWord,
-            compact && (isBack ? styles.backWordCompact : styles.frontWordCompact),
-            isMultiLine && (isBack ? styles.backWordMultiLine : styles.frontWordMultiLine),
-            color ? { color } : null
-          ]}
-        >
-          {line}
-        </Text>
-      ))}
-    </View>
-  );
-}
-
 export default function CardTile({
   word,
   size,
@@ -134,8 +80,36 @@ export default function CardTile({
 
   const tileWidth = width || size || 72;
   const tileHeight = height || size || 72;
-  const compactText = tileWidth < 58;
-  const displayLines = buildCardDisplayLines(word.text);
+  const cleanText = String(word.text || '').trim();
+  const textLength = cleanText.replace(/\s+/g, '').length;
+  const compactText = tileWidth < 70;
+  const longText = textLength >= 5;
+  const veryLongText = textLength >= 8;
+  const tinyText = textLength >= 12;
+
+  const frontDynamicWordStyle = compactText
+    ? tinyText
+      ? styles.frontWordTiny
+      : veryLongText
+        ? styles.frontWordVeryLong
+        : longText
+          ? styles.frontWordLong
+          : null
+    : veryLongText
+      ? styles.frontWordLongDesktop
+      : null;
+
+  const backDynamicWordStyle = compactText
+    ? tinyText
+      ? styles.backWordTiny
+      : veryLongText
+        ? styles.backWordVeryLong
+        : longText
+          ? styles.backWordLong
+          : null
+    : veryLongText
+      ? styles.backWordLongDesktop
+      : null;
 
   const palette = getTypeStyle(word.type);
   const showEmoji = false;
@@ -222,11 +196,19 @@ export default function CardTile({
           <View pointerEvents="none" style={styles.frontGlow} />
           <View pointerEvents="none" style={styles.frontCorner} />
 
-          <WordLines
-            lines={displayLines}
-            variant="front"
-            compact={compactText}
-          />
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.25}
+            ellipsizeMode="clip"
+            style={[
+              styles.frontWord,
+              compactText && styles.frontWordCompact,
+              frontDynamicWordStyle
+            ]}
+          >
+            {cleanText}
+          </Text>
         </Animated.View>
 
         <Animated.View
@@ -277,20 +259,23 @@ export default function CardTile({
             </Text>
           )}
 
-          <WordLines
-            lines={displayLines}
-            variant="back"
-            compact={compactText}
-            color={palette.text}
-          />
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.38}
+            ellipsizeMode="clip"
+            style={[
+              styles.backWord,
+              compactText && styles.backWordCompact,
+              backDynamicWordStyle,
+              { color: palette.text }
+            ]}
+          >
+            {cleanText}
+          </Text>
 
           {showSpymasterRevealedMark && (
-            <View pointerEvents="none" style={styles.spymasterRevealedOverlay}>
-              <View style={styles.spymasterRevealedBadge}>
-                <MaterialCommunityIcons name="check-bold" size={13} color={NAVY} />
-                <Text style={styles.spymasterRevealedText}>تم</Text>
-              </View>
-            </View>
+            <View pointerEvents="none" style={styles.spymasterRevealedOverlay} />
           )}
         </Animated.View>
       </Animated.View>
@@ -373,36 +358,10 @@ const styles = StyleSheet.create({
 
   spymasterRevealedOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(8,23,53,0.34)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: 'rgba(8,23,53,0.68)',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.34)',
     zIndex: 25
-  },
-
-  spymasterRevealedBadge: {
-    minHeight: 26,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,240,207,0.96)',
-    borderWidth: 1.4,
-    borderColor: 'rgba(255,255,255,0.72)',
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    shadowColor: '#000',
-    shadowOpacity: 0.22,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 8
-  },
-
-  spymasterRevealedText: {
-    color: NAVY,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '900',
-    writingDirection: 'rtl'
   },
 
   teamLogo: {
@@ -459,71 +418,103 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
 
-  wordLinesBox: {
-    width: '96%',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-
-  wordLinesBoxMultiLine: {
-    gap: 0
-  },
-
-  wordLinesBoxBack: {
-    width: '92%'
-  },
-
-  wordLinesBoxBackCompact: {
-    marginTop: 8
-  },
-
-  wordLinesBoxBackMultiLine: {
-    marginTop: 8
-  },
-
   frontWord: {
+    width: '100%',
+    minWidth: 0,
     color: NAVY,
     fontSize: 12.8,
     fontWeight: '900',
     textAlign: 'center',
     writingDirection: 'rtl',
     lineHeight: 16.5,
-    maxWidth: '94%'
+    maxWidth: '100%',
+    includeFontPadding: false
   },
 
   frontWordCompact: {
-    fontSize: 10.5,
-    lineHeight: 13,
-    maxWidth: '98%'
+    fontSize: 8.4,
+    lineHeight: 10.5,
+    maxWidth: '100%',
+    paddingHorizontal: 1
   },
 
-  frontWordMultiLine: {
-    fontSize: 10.3,
-    lineHeight: 12.2,
+  frontWordLong: {
+    fontSize: 7.6,
+    lineHeight: 9.6,
+    maxWidth: '100%',
+    paddingHorizontal: 0
+  },
+
+  frontWordVeryLong: {
+    fontSize: 6.7,
+    lineHeight: 8.8,
+    maxWidth: '100%',
+    paddingHorizontal: 0
+  },
+
+  frontWordTiny: {
+    fontSize: 5.8,
+    lineHeight: 7.8,
+    maxWidth: '100%',
+    paddingHorizontal: 0
+  },
+
+  frontWordLongDesktop: {
+    fontSize: 10.2,
+    lineHeight: 13,
     maxWidth: '100%'
   },
 
   backWord: {
+    width: '100%',
+    minWidth: 0,
     fontSize: 12.5,
     fontWeight: '900',
     textAlign: 'center',
     writingDirection: 'rtl',
     lineHeight: 16,
-    maxWidth: '90%',
+    maxWidth: '100%',
+    includeFontPadding: false,
     textShadowColor: 'rgba(0,0,0,0.26)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2
   },
 
   backWordCompact: {
-    fontSize: 10.2,
-    lineHeight: 13,
-    maxWidth: '100%'
+    fontSize: 8.2,
+    lineHeight: 10.4,
+    maxWidth: '100%',
+    marginTop: 8,
+    paddingHorizontal: 1
   },
 
-  backWordMultiLine: {
-    fontSize: 9.7,
-    lineHeight: 11.5,
+  backWordLong: {
+    fontSize: 7.4,
+    lineHeight: 9.5,
+    maxWidth: '100%',
+    marginTop: 8,
+    paddingHorizontal: 0
+  },
+
+  backWordVeryLong: {
+    fontSize: 6.5,
+    lineHeight: 8.6,
+    maxWidth: '100%',
+    marginTop: 8,
+    paddingHorizontal: 0
+  },
+
+  backWordTiny: {
+    fontSize: 5.7,
+    lineHeight: 7.7,
+    maxWidth: '100%',
+    marginTop: 8,
+    paddingHorizontal: 0
+  },
+
+  backWordLongDesktop: {
+    fontSize: 10,
+    lineHeight: 12.8,
     maxWidth: '100%'
   }
 });

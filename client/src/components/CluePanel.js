@@ -127,7 +127,7 @@ export default function CluePanel({
   const isAgent = currentPlayer?.role === 'AGENT';
   const hasClue = Boolean(game?.clue);
 
-  const cleanWord = word.trim().replace(/\s+/g, '');
+  const cleanWord = word.trim().replace(/\s+/g, ' ');
   const cleanCount = String(clampCount(count));
 
   const canSendClue =

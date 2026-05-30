@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, SafeAreaView, StatusBar, StyleSheet, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io } from 'socket.io-client';
 import { getInitialLobbyCodeFromUrl } from './src/utils/inviteLink';
@@ -69,6 +69,59 @@ async function saveSession(nextSession) {
   } catch (_) {}
 }
 
+function RejoinPlayerModal({ visible, message, candidates, onSelect, onClose }) {
+  if (!visible) return null;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <View style={styles.rejoinLayer}>
+        <View style={styles.rejoinCard}>
+          <Text style={styles.rejoinTitle}>الرجوع للعبة</Text>
+          <Text style={styles.rejoinMessage}>
+            {message || 'اختر اسمك السابق حتى ترجع لنفس الفريق والدور.'}
+          </Text>
+
+          <ScrollView
+            style={styles.rejoinList}
+            contentContainerStyle={styles.rejoinListContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {(candidates || []).map((candidate) => (
+              <Pressable
+                key={`${candidate.id || candidate.clientId}`}
+                onPress={() => onSelect?.(candidate)}
+                style={({ pressed }) => [
+                  styles.rejoinCandidateButton,
+                  pressed && styles.rejoinPressed
+                ]}
+              >
+                <Text numberOfLines={1} style={styles.rejoinCandidateName}>
+                  {candidate.nickname || 'لاعب سابق'}
+                </Text>
+                <Text numberOfLines={1} style={styles.rejoinCandidateMeta}>
+                  {candidate.roleLabel || 'لاعب'} {candidate.teamName || ''}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          <Pressable
+            onPress={onClose}
+            style={({ pressed }) => [styles.rejoinCloseButton, pressed && styles.rejoinPressed]}
+          >
+            <Text style={styles.rejoinCloseText}>إلغاء</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export default function App() {
   const serverUrl = useMemo(() => getServerUrl(), []);
 
@@ -90,6 +143,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(false);
   const [premiumWallet, setPremiumWallet] = useState(null);
   const [walletLoading, setWalletLoading] = useState(false);
+  const [rejoinPrompt, setRejoinPrompt] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -427,9 +481,23 @@ export default function App() {
     socket.on(SOCKET_EVENTS.STATE_UPDATE, handleState);
     socket.on(SOCKET_EVENTS.GAME_OVER, handleState);
 
-    socket.on(SOCKET_EVENTS.ERROR_MESSAGE, ({ message }) => {
+    socket.on(SOCKET_EVENTS.ERROR_MESSAGE, (payload = {}) => {
+      const message = payload.message || 'حدث خطأ غير متوقع.';
+      const rejoinCandidates = Array.isArray(payload.rejoinCandidates)
+        ? payload.rejoinCandidates
+        : [];
+
       pendingEmitRef.current = null;
       setError(message);
+
+      if (rejoinCandidates.length > 0) {
+        setRejoinPrompt({
+          message,
+          candidates: rejoinCandidates
+        });
+        return;
+      }
+
       Alert.alert('تنبيه', message);
     });
 
@@ -520,6 +588,43 @@ export default function App() {
         nickname: cleanName,
         lobbyCode: cleanCode,
         clientId
+      },
+      { queue: true }
+    );
+  };
+
+  const chooseRejoinPlayer = (candidate) => {
+    const cleanCode = String(lobbyCodeRef.current || lobbyCode || '').trim().toUpperCase();
+    const previousName = String(candidate?.nickname || '').trim();
+
+    if (!clientId || cleanCode.length !== 6 || !candidate || !previousName) return;
+
+    leavingRef.current = false;
+    setIsDisplayMode(false);
+    setRejoinPrompt(null);
+    setError('');
+
+    nicknameRef.current = previousName;
+    lobbyCodeRef.current = cleanCode;
+
+    setNickname(previousName);
+    setLobbyCode(cleanCode);
+
+    saveSession({
+      clientId,
+      nickname: previousName,
+      lobbyCode: cleanCode,
+      isDisplayMode: false
+    });
+
+    emit(
+      SOCKET_EVENTS.JOIN_ROOM,
+      {
+        nickname: previousName,
+        lobbyCode: cleanCode,
+        clientId,
+        rejoinPlayerId: candidate.id,
+        rejoinClientId: candidate.clientId
       },
       { queue: true }
     );
@@ -927,6 +1032,14 @@ export default function App() {
           />
         )}
       </View>
+
+      <RejoinPlayerModal
+        visible={!!rejoinPrompt}
+        message={rejoinPrompt?.message}
+        candidates={rejoinPrompt?.candidates || []}
+        onSelect={chooseRejoinPlayer}
+        onClose={() => setRejoinPrompt(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -941,5 +1054,107 @@ const styles = StyleSheet.create({
   appShell: {
     flex: 1,
     backgroundColor: COLORS.background
+  },
+
+  rejoinLayer: {
+    flex: 1,
+    backgroundColor: 'rgba(8,23,53,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 22
+  },
+
+  rejoinCard: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '82%',
+    borderRadius: 28,
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,255,255,0.20)',
+    backgroundColor: '#102A63',
+    padding: 16,
+    alignItems: 'center'
+  },
+
+  rejoinTitle: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  rejoinMessage: {
+    color: 'rgba(255,255,255,0.76)',
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 6,
+    marginBottom: 12
+  },
+
+  rejoinList: {
+    width: '100%',
+    maxHeight: 250
+  },
+
+  rejoinListContent: {
+    gap: 9,
+    paddingBottom: 4
+  },
+
+  rejoinCandidateButton: {
+    width: '100%',
+    minHeight: 58,
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12
+  },
+
+  rejoinCandidateName: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  rejoinCandidateMeta: {
+    color: '#FF8A1F',
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 2
+  },
+
+  rejoinCloseButton: {
+    width: '100%',
+    minHeight: 44,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12
+  },
+
+  rejoinCloseText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  rejoinPressed: {
+    transform: [{ scale: 0.985 }]
   }
 });

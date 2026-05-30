@@ -316,6 +316,60 @@ function TopBarPopup({ type, lobbyCode, onClose, onShare, onContact }) {
   );
 }
 
+function CodenamesPauseOverlay({
+  pause,
+  onLeave,
+  onRestartGame,
+  restartButtonTitle,
+  restartDisabled
+}) {
+  if (!pause?.active) return null;
+
+  return (
+    <View style={styles.pauseLayer} pointerEvents="auto">
+      <View style={styles.pauseCard}>
+        <View style={styles.pauseIconCircle}>
+          <MaterialCommunityIcons name="account-clock-outline" size={30} color={NAVY} />
+        </View>
+
+        <Text style={styles.pauseTitle}>اللعبة متوقفة مؤقتاً</Text>
+        <Text style={styles.pauseText}>
+          {pause.message || 'بانتظار عودة لاعب مهم حتى تكمل اللعبة.'}
+        </Text>
+
+        {!!pause.playerName && (
+          <Text style={styles.pauseSubText}>
+            اللاعب: {pause.playerName}
+          </Text>
+        )}
+
+        <Text style={styles.pauseHintText}>
+          تقدر تنتظر اللاعب، أو تطلع من الروم، أو تطلب إعادة اللعب إذا اللاعب ما رجع.
+        </Text>
+
+        <View style={styles.pauseActions}>
+          <View style={styles.pauseActionItem}>
+            <AppButton
+              title={restartButtonTitle || 'رجوع لاعادة اللعب'}
+              variant="navy"
+              disabled={restartDisabled}
+              onPress={onRestartGame}
+            />
+          </View>
+
+          <View style={styles.pauseActionItem}>
+            <AppButton
+              title="الخروج"
+              variant="ghost"
+              onPress={onLeave}
+            />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function GameScreen({
   game,
   currentPlayer,
@@ -328,6 +382,8 @@ export default function GameScreen({
 }) {
   const isFinished = game.status === 'FINISHED';
   const visiblePlayer = isDisplayMode ? null : currentPlayer;
+  const codenamesPause = game?.codenamesPause || null;
+  const isCodenamesPaused = !isFinished && codenamesPause?.active === true;
 
   const restartVotes = Array.isArray(game.restartVotes) ? game.restartVotes : [];
   const connectedPlayers = game.players.filter((player) => player.isConnected);
@@ -351,6 +407,7 @@ export default function GameScreen({
   const lastGameOverSoundRef = useRef(null);
 
   const [showCluePopup, setShowCluePopup] = useState(false);
+  const [turnPopup, setTurnPopup] = useState(null);
   const [topPopup, setTopPopup] = useState(null);
 
   useEffect(() => {
@@ -359,6 +416,16 @@ export default function GameScreen({
       delay: 30
     });
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (turnPopupTimerRef.current) {
+        clearTimeout(turnPopupTimerRef.current);
+        turnPopupTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const cluePopupOpacity = useRef(new Animated.Value(0)).current;
   const cluePopupScale = useRef(new Animated.Value(0.9)).current;
   const lastClueKeyRef = useRef(null);
@@ -366,6 +433,7 @@ export default function GameScreen({
 
   const lastStartSoundRef = useRef(null);
   const lastTurnRef = useRef(null);
+  const turnPopupTimerRef = useRef(null);
   const boardIdRef = useRef(null);
   const revealedSignatureRef = useRef('');
 
@@ -383,19 +451,45 @@ export default function GameScreen({
   }, [game.id, game.status]);
 
   useEffect(() => {
-    if (game.status !== 'PLAYING') return;
+    if (game.status !== 'PLAYING') {
+      lastTurnRef.current = null;
+      setTurnPopup(null);
 
-    if (!lastTurnRef.current) {
-      lastTurnRef.current = `${game.id}:${game.currentTurn}`;
+      if (turnPopupTimerRef.current) {
+        clearTimeout(turnPopupTimerRef.current);
+        turnPopupTimerRef.current = null;
+      }
+
       return;
     }
 
     const nextTurnKey = `${game.id}:${game.currentTurn}`;
 
+    if (!lastTurnRef.current) {
+      lastTurnRef.current = nextTurnKey;
+      return;
+    }
+
     if (lastTurnRef.current !== nextTurnKey) {
       lastTurnRef.current = nextTurnKey;
-}
-  }, [game.id, game.status, game.currentTurn]);
+
+      const nextTeamTheme = getTeamTheme(game.currentTurn, game.teamNames);
+
+      setTurnPopup({
+        team: game.currentTurn,
+        title: nextTeamTheme.title
+      });
+
+      if (turnPopupTimerRef.current) {
+        clearTimeout(turnPopupTimerRef.current);
+      }
+
+      turnPopupTimerRef.current = setTimeout(() => {
+        setTurnPopup(null);
+        turnPopupTimerRef.current = null;
+      }, 2400);
+    }
+  }, [game.id, game.status, game.currentTurn, game.teamNames]);
 
   useEffect(() => {
     if (!game.gameWords.length) {
@@ -651,7 +745,7 @@ return;
           players={game.players}
           currentPlayer={visiblePlayer}
           currentTurn={game.currentTurn}
-          onSelectCard={isFinished || isDisplayMode ? () => {} : onSelectCard}
+          onSelectCard={isFinished || isDisplayMode || isCodenamesPaused ? () => {} : onSelectCard}
         />
 
         {!isFinished && !isDisplayMode && (
@@ -660,8 +754,8 @@ return;
               <CluePanel
                 game={game}
                 currentPlayer={currentPlayer}
-                onSendClue={onSendClue}
-                onEndTurn={onEndTurn}
+                onSendClue={isCodenamesPaused ? () => {} : onSendClue}
+                onEndTurn={isCodenamesPaused ? () => {} : onEndTurn}
               />
             </View>
 
@@ -721,6 +815,29 @@ return;
           </View>
         </View>
       </ScrollView>
+
+      {turnPopup && (
+        <View pointerEvents="none" style={styles.turnToastLayer}>
+          <View style={styles.turnPopupCard}>
+            <View pointerEvents="none" style={styles.turnShineOne} />
+            <View pointerEvents="none" style={styles.turnShineTwo} />
+
+            <View style={styles.turnIconCircle}>
+              <MaterialCommunityIcons
+                name="swap-horizontal-bold"
+                size={24}
+                color={NAVY}
+              />
+            </View>
+
+            <Text style={styles.turnPopupSmallTitle}>تغيير الدور</Text>
+            <Text style={styles.turnPopupTitle}>الدور الآن</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.turnPopupTeam}>
+              {turnPopup.title}
+            </Text>
+          </View>
+        </View>
+      )}
 
       {showCluePopup && (
         <View pointerEvents="none" style={styles.clueToastLayer}>
@@ -782,6 +899,14 @@ return;
           </Animated.View>
         </View>
       </Modal>
+
+      <CodenamesPauseOverlay
+        pause={codenamesPause}
+        onLeave={onLeave}
+        onRestartGame={onRestartGame}
+        restartButtonTitle={restartButtonTitle}
+        restartDisabled={hasRequestedRestart}
+      />
 
       <TopBarPopup
         type={topPopup}
@@ -1236,7 +1361,95 @@ blueScoreBox: {
     writingDirection: 'rtl'
   },
 
+  turnToastLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 118,
+    alignItems: 'center',
+    paddingHorizontal: 22,
+    zIndex: 55,
+    elevation: 55
+  },
 
+  turnPopupCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.20)',
+    overflow: 'hidden',
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+    backgroundColor: NAVY,
+    shadowColor: NAVY_DARK,
+    shadowOpacity: 0.40,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 18
+  },
+
+  turnShineOne: {
+    position: 'absolute',
+    width: 170,
+    height: 170,
+    top: -112,
+    right: -82,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,138,31,0.18)'
+  },
+
+  turnShineTwo: {
+    position: 'absolute',
+    width: 130,
+    height: 130,
+    bottom: -82,
+    left: -66,
+    borderRadius: 999,
+    backgroundColor: 'rgba(167,216,255,0.12)'
+  },
+
+  turnIconCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 18,
+    backgroundColor: ORANGE_LIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,255,255,0.38)'
+  },
+
+  turnPopupSmallTitle: {
+    color: 'rgba(255,255,255,0.66)',
+    fontSize: 11.5,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  turnPopupTitle: {
+    color: WHITE,
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 3
+  },
+
+  turnPopupTeam: {
+    width: '100%',
+    color: ORANGE_LIGHT,
+    fontSize: 23,
+    lineHeight: 29,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 5
+  },
 
   clueToastLayer: {
     position: 'absolute',
@@ -1425,6 +1638,97 @@ blueScoreBox: {
     fontWeight: '900',
     textAlign: 'center',
     writingDirection: 'rtl'
+  },
+
+  pauseLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 9000,
+    elevation: 9000,
+    backgroundColor: 'rgba(8,23,53,0.64)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 22
+  },
+
+  pauseCard: {
+    width: '100%',
+    maxWidth: 390,
+    borderRadius: 28,
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: NAVY,
+    padding: 18,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.32,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 10
+  },
+
+  pauseIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 22,
+    backgroundColor: ORANGE_LIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10
+  },
+
+  pauseTitle: {
+    color: WHITE,
+    fontSize: 20,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  pauseText: {
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 14,
+    lineHeight: 22,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 8
+  },
+
+  pauseSubText: {
+    color: ORANGE_LIGHT,
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 8
+  },
+
+  pauseHintText: {
+    color: 'rgba(255,255,255,0.66)',
+    fontSize: 11,
+    lineHeight: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginTop: 10,
+    marginBottom: 12
+  },
+
+  pauseActions: {
+    width: '100%',
+    flexDirection: 'row-reverse',
+    gap: 10,
+    alignItems: 'stretch',
+    marginTop: 2
+  },
+
+  pauseActionItem: {
+    flex: 1,
+    minWidth: 0
   },
 
   topPopupLayer: {

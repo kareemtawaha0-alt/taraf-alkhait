@@ -251,6 +251,12 @@ function createError(message) {
   return err;
 }
 
+function createRejoinCandidatesError(message, candidates = []) {
+  const err = createError(message);
+  err.rejoinCandidates = candidates;
+  return err;
+}
+
 function sanitizeNickname(nickname) {
   return String(nickname || '').trim().replace(/\s+/g, ' ').slice(0, 18);
 }
@@ -845,6 +851,140 @@ function getConnectedRestartVotes(game) {
   return (game.restartVotes || []).filter((clientId) => connectedIds.has(clientId));
 }
 
+function getServerTeamLabel(game, team) {
+  const customName = String(game?.teamNames?.[team] || '').trim();
+
+  if (customName) return customName;
+  if (team === TEAMS.RED) return 'الفريق الأول';
+  if (team === TEAMS.BLUE) return 'الفريق الثاني';
+
+  return 'الفريق';
+}
+
+function getServerRoleLabel(role) {
+  if (role === PLAYER_ROLES.SPYMASTER) return 'ليدر';
+  if (role === PLAYER_ROLES.AGENT) return 'لاعب';
+  return 'لاعب';
+}
+
+function getDisconnectedRejoinCandidates(game) {
+  if (!game || !Array.isArray(game.players)) return [];
+
+  return game.players
+    .filter((player) => !player.isConnected && player.team && player.role)
+    .map((player) => {
+      const teamName = getServerTeamLabel(game, player.team);
+      const roleLabel = getServerRoleLabel(player.role);
+      const nickname = String(player.nickname || '').trim() || 'لاعب سابق';
+
+      return {
+        id: player.id,
+        clientId: player.clientId,
+        nickname,
+        team: player.team,
+        teamName,
+        role: player.role,
+        roleLabel,
+        label: `${nickname} · ${roleLabel} ${teamName}`
+      };
+    });
+}
+
+function restoreDisconnectedPlayer(game, player, nextClientId, socketId) {
+  if (!player) return null;
+
+  const previousClientId = player.clientId;
+
+  player.clientId = nextClientId;
+  player.socketId = socketId;
+  player.isConnected = true;
+
+  if (game.hostClientId === previousClientId) {
+    game.hostClientId = nextClientId;
+  }
+
+  if (game.selectorClientId === previousClientId) {
+    game.selectorClientId = nextClientId;
+  }
+
+  if (Array.isArray(game.restartVotes)) {
+    game.restartVotes = game.restartVotes.map((voteClientId) =>
+      voteClientId === previousClientId ? nextClientId : voteClientId
+    );
+  }
+
+  return player;
+}
+
+function getCodenamesPauseState(game) {
+  if (
+    !game ||
+    game.gameType !== GAME_TYPES.CODENAMES ||
+    game.status !== GAME_STATUS.PLAYING
+  ) {
+    return {
+      active: false,
+      reason: null,
+      team: null,
+      role: null,
+      playerName: null,
+      message: ''
+    };
+  }
+
+  for (const team of [TEAMS.RED, TEAMS.BLUE]) {
+    const teamName = getServerTeamLabel(game, team);
+    const spymaster = game.players.find(
+      (player) => player.team === team && player.role === PLAYER_ROLES.SPYMASTER
+    );
+
+    if (spymaster && !spymaster.isConnected) {
+      return {
+        active: true,
+        reason: 'SPYMASTER_DISCONNECTED',
+        team,
+        role: PLAYER_ROLES.SPYMASTER,
+        playerName: spymaster.nickname || '',
+        message: `بانتظار عودة ليدر ${teamName}`
+      };
+    }
+
+    const agents = game.players.filter(
+      (player) => player.team === team && player.role === PLAYER_ROLES.AGENT
+    );
+
+    const connectedAgents = agents.filter((player) => player.isConnected);
+
+    if (agents.length > 0 && connectedAgents.length === 0) {
+      return {
+        active: true,
+        reason: 'NO_CONNECTED_AGENT',
+        team,
+        role: PLAYER_ROLES.AGENT,
+        playerName: agents[0]?.nickname || '',
+        message: `بانتظار عودة لاعب من ${teamName}`
+      };
+    }
+  }
+
+  return {
+    active: false,
+    reason: null,
+    team: null,
+    role: null,
+    playerName: null,
+    message: ''
+  };
+}
+
+function ensureCodenamesNotPaused(game) {
+  const pauseState = getCodenamesPauseState(game);
+
+  if (pauseState.active) {
+    throw createError(pauseState.message || 'اللعبة متوقفة مؤقتاً بانتظار عودة لاعب.');
+  }
+}
+
 function publicHintQuestion(game) {
   const hint = game.hint || createEmptyHintState();
   const question = hint.currentQuestion;
@@ -890,6 +1030,8 @@ function publicState(game) {
     clueGuessesRemaining: game.clueGuessesRemaining,
     wordPack: game.wordPack || DEFAULT_WORD_PACK,
     contentTier: game.contentTier || 'FREE',
+    codenamesPause: getCodenamesPauseState(game),
+    disconnectedRejoinCandidates: getDisconnectedRejoinCandidates(game),
     teamNames: game.teamNames || {
       [TEAMS.RED]: 'الفريق الأول',
       [TEAMS.BLUE]: 'الفريق الثاني'
@@ -944,6 +1086,51 @@ function addOrRestorePlayer(game, payload, socketId) {
     return existingByClient;
   }
 
+  if (game.status !== GAME_STATUS.WAITING) {
+    const requestedPlayerId = String(payload.rejoinPlayerId || '').trim();
+    const requestedClientId = String(payload.rejoinClientId || '').trim();
+
+    if (requestedPlayerId || requestedClientId) {
+      const requestedPlayer = game.players.find(
+        (player) =>
+          !player.isConnected &&
+          player.team &&
+          player.role &&
+          (
+            (requestedPlayerId && String(player.id || '') === requestedPlayerId) ||
+            (requestedClientId && String(player.clientId || '') === requestedClientId)
+          )
+      );
+
+      if (requestedPlayer) {
+        return restoreDisconnectedPlayer(game, requestedPlayer, clientId, socketId);
+      }
+    }
+
+    const disconnectedByNickname = game.players.find(
+      (player) =>
+        !player.isConnected &&
+        String(player.nickname || '').trim().toLowerCase() === nickname.toLowerCase() &&
+        player.team &&
+        player.role
+    );
+
+    if (disconnectedByNickname) {
+      return restoreDisconnectedPlayer(game, disconnectedByNickname, clientId, socketId);
+    }
+
+    const rejoinCandidates = getDisconnectedRejoinCandidates(game);
+
+    if (rejoinCandidates.length > 0) {
+      throw createRejoinCandidatesError(
+        'اللعبة بدأت بالفعل. إذا كنت لاعباً سابقاً، اختر اسمك القديم للرجوع.',
+        rejoinCandidates
+      );
+    }
+
+    throw createError('اللعبة بدأت بالفعل. لا يمكن الانضمام الآن إلا للرجوع مكان لاعب خرج.');
+  }
+
   const duplicate = game.players.some(
     (player) => player.nickname.toLowerCase() === nickname.toLowerCase()
   );
@@ -952,10 +1139,6 @@ function addOrRestorePlayer(game, payload, socketId) {
 
   if (game.players.length >= GAME_LIMITS.MAX_PLAYERS) {
     throw createError('الغرفة ممتلئة. الحد الأعلى 10 لاعبين.');
-  }
-
-  if (game.status !== GAME_STATUS.WAITING) {
-    throw createError('اللعبة بدأت بالفعل. لا يمكن الانضمام الآن.');
   }
 
   const player = {
@@ -1354,6 +1537,8 @@ function sendClue(payload) {
     throw createError('اللعبة ليست قيد اللعب.');
   }
 
+  ensureCodenamesNotPaused(game);
+
   const player = assertPlayerInRoom(game, payload.clientId);
 
   if (player.team !== game.currentTurn || player.role !== PLAYER_ROLES.SPYMASTER) {
@@ -1392,6 +1577,8 @@ function selectCard(payload) {
   if (game.status !== GAME_STATUS.PLAYING) {
     throw createError('اللعبة ليست قيد اللعب.');
   }
+
+  ensureCodenamesNotPaused(game);
 
   const player = assertPlayerInRoom(game, payload.clientId);
 
@@ -1441,6 +1628,8 @@ function endTurn(payload) {
   if (game.status !== GAME_STATUS.PLAYING) {
     throw createError('اللعبة ليست قيد اللعب.');
   }
+
+  ensureCodenamesNotPaused(game);
 
   const player = assertPlayerInRoom(game, payload.clientId);
 
@@ -2537,6 +2726,11 @@ function startTimer(lobbyCode, emitState) {
       return;
     }
 
+    if (getCodenamesPauseState(game).active) {
+      emitState(game);
+      return;
+    }
+
     if (!game.clue) {
       game.remainingTime = game.timer;
       return;
@@ -2567,6 +2761,8 @@ function claimSelector(payload) {
   if (game.status !== GAME_STATUS.PLAYING) {
     throw createError('اللعبة لم تبدأ بعد.');
   }
+
+  ensureCodenamesNotPaused(game);
 
   const player = findPlayer(game, payload.clientId);
 

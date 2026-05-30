@@ -16,7 +16,10 @@ function emitState(io, game) {
 
 function emitError(socket, error) {
   const message = error.publicMessage || error.message || 'حدث خطأ غير متوقع.';
-  socket.emit(SOCKET_EVENTS.ERROR_MESSAGE, { message });
+  socket.emit(SOCKET_EVENTS.ERROR_MESSAGE, {
+    message,
+    rejoinCandidates: Array.isArray(error.rejoinCandidates) ? error.rejoinCandidates : []
+  });
 }
 
 function registerSocketHandlers(io) {
