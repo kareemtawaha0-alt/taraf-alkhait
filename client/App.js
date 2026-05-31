@@ -431,7 +431,12 @@ export default function App() {
         throw new Error('لم يصل رابط دفع صالح من السيرفر.');
       }
 
-      await Linking.openURL(checkoutUrl);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.location.assign(checkoutUrl);
+      } else {
+        await Linking.openURL(checkoutUrl);
+      }
+
       return payload;
     } finally {
       setWalletLoading(false);
