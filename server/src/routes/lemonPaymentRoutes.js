@@ -151,8 +151,8 @@ async function createLemonCheckout({ user, pack }) {
             custom: {
               userId: String(user.id),
               email: user.email || '',
-              productId: pack.productId,
-              credits: pack.credits,
+              productId: String(pack.productId),
+              credits: String(pack.credits),
               source: 'tarafalkhayt_premium'
             }
           }
