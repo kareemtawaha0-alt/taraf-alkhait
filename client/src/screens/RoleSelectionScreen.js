@@ -758,16 +758,13 @@ function PremiumStoreModal({
     setPurchasingPackageId(pack.id);
 
     try {
-      const result = await onPurchasePackage(pack.id);
-      const nextCredits = Number(result?.wallet?.premiumGameCredits ?? 0);
+      await onPurchasePackage(pack.id);
 
       Alert.alert(
-        'تم الشحن',
-        `تمت إضافة ${pack.credits} ألعاب Premium لحسابك.\nرصيدك الحالي: ${nextCredits} ألعاب Premium.`
+        'تابع الدفع',
+        'فتحنا لك صفحة الدفع الآمن. بعد إتمام الدفع، ارجع للموقع وسيظهر رصيد Premium في حسابك. إذا لم يظهر فورًا اضغط تحديث الرصيد.'
       );
 
-      await onRefreshPremiumWallet?.();
-      afterPurchase?.(result);
       onClose?.();
     } catch (error) {
       Alert.alert('تعذر الشحن', error?.message || 'حدث خطأ أثناء شحن Premium.');

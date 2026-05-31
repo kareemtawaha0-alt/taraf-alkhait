@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const QRCode = require('qrcode');
 const authRoutes = require('./routes/authRoutes');
+const lemonPaymentRoutes = require('./routes/lemonPaymentRoutes');
 const { Server } = require('socket.io');
 const { registerSocketHandlers } = require('./socket');
 const { getPrivateHintQrItem } = require('./services/gameEngine');
@@ -18,8 +19,13 @@ const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || '*';
 const app = express();
 
 app.use(cors({ origin: CLIENT_ORIGIN }));
-app.use(express.json());
+app.use(express.json({
+  verify: (req, _res, buf) => {
+    req.rawBody = buf ? buf.toString('utf8') : '';
+  }
+}));
 app.use('/api', authRoutes);
+app.use('/api/payments/lemon', lemonPaymentRoutes);
 app.use('/voice', voiceRoutes);
 app.use('/admin', adminRoutes);
 

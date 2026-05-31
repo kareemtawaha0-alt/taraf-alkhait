@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io } from 'socket.io-client';
 import { getInitialLobbyCodeFromUrl } from './src/utils/inviteLink';
@@ -393,7 +393,7 @@ export default function App() {
   }, [authUser, loadPremiumWallet]);
 
 
-  const purchaseTestPremiumPackage = useCallback(async (productId) => {
+  const purchasePremiumPackage = useCallback(async (productId) => {
     if (!isSupabaseConfigured || !supabase) {
       throw new Error('إعدادات Supabase غير موجودة.');
     }
@@ -408,7 +408,7 @@ export default function App() {
     setWalletLoading(true);
 
     try {
-      const response = await fetch(`${serverUrl}/api/premium/test-purchase`, {
+      const response = await fetch(`${serverUrl}/api/payments/lemon/create-checkout`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -422,10 +422,16 @@ export default function App() {
       const payload = await response.json().catch(() => ({}));
 
       if (!response.ok || payload.ok === false) {
-        throw new Error(payload.message || 'تعذر شحن Premium التجريبي.');
+        throw new Error(payload.message || 'تعذر إنشاء رابط الدفع.');
       }
 
-      setPremiumWallet(payload.wallet || null);
+      const checkoutUrl = payload.checkoutUrl || payload.url;
+
+      if (!checkoutUrl) {
+        throw new Error('لم يصل رابط دفع صالح من السيرفر.');
+      }
+
+      await Linking.openURL(checkoutUrl);
       return payload;
     } finally {
       setWalletLoading(false);
@@ -1159,7 +1165,7 @@ export default function App() {
             walletLoading={walletLoading}
             isAuthConfigured={isSupabaseConfigured}
             onRefreshPremiumWallet={loadPremiumWallet}
-            onPremiumPurchasePackage={null}
+            onPremiumPurchasePackage={purchasePremiumPackage}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
             onAuthResetPassword={sendPasswordResetEmail}
@@ -1181,7 +1187,7 @@ export default function App() {
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
             onAuthResetPassword={sendPasswordResetEmail}
-            onPremiumPurchasePackage={null}
+            onPremiumPurchasePackage={purchasePremiumPackage}
             onRefreshPremiumWallet={loadPremiumWallet}
             onStartHintGame={startHintGame}
             onLeave={leaveToLobby}
@@ -1215,7 +1221,7 @@ export default function App() {
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
             onAuthResetPassword={sendPasswordResetEmail}
-            onPremiumPurchasePackage={null}
+            onPremiumPurchasePackage={purchasePremiumPackage}
             onRefreshPremiumWallet={loadPremiumWallet}
             onChooseRole={chooseRole}
             onSelectWordPack={selectWordPack}

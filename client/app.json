@@ -3,7 +3,7 @@
     "name": "طرف الخيط",
     "slug": "taraf-alkhayt",
     "version": "1.0.0",
-    "orientation": "landscape",
+    "orientation": "default",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": [
       "**/*"
