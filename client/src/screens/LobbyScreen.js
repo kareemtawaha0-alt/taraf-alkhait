@@ -285,7 +285,7 @@ function AuthStatusCard({ authUser, authLoading, premiumWallet, walletLoading, i
   );
 }
 
-function AuthModal({ visible, onClose, onSignIn, onSignUp, onResetPassword, isAuthConfigured, afterSuccess }) {
+function AuthModal({ visible, onClose, onSignIn, onSignUp, onGoogleSignIn, onResetPassword, isAuthConfigured, afterSuccess }) {
   const [mode, setMode] = useState('signin');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -381,6 +381,26 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, onResetPassword, isAu
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    if (!isAuthConfigured || !onGoogleSignIn) {
+      setAuthError('تسجيل الدخول باستخدام Google غير مفعّل حالياً.');
+      setAuthNotice('');
+      return;
+    }
+
+    setLoading(true);
+    setAuthError('');
+    setAuthNotice('');
+
+    try {
+      await onGoogleSignIn?.();
+    } catch (error) {
+      setAuthError(error?.message || 'تعذر تسجيل الدخول باستخدام Google.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!visible) return null;
 
   return (
@@ -407,6 +427,14 @@ function AuthModal({ visible, onClose, onSignIn, onSignUp, onResetPassword, isAu
           <Text style={styles.authModalHint}>
             استخدم بريدًا حقيقيًا تستطيع فتحه، لأنه ضروري لاسترجاع كلمة السر ورصيد Premium.
           </Text>
+
+          <ActionButton
+            title={loading ? 'جاري فتح Google...' : 'الدخول باستخدام Google'}
+            icon="google"
+            variant="secondary"
+            disabled={loading || !isAuthConfigured || !onGoogleSignIn}
+            onPress={handleGoogleSignIn}
+          />
 
           {mode === 'signup' && (
             <Field
@@ -662,6 +690,7 @@ export default function LobbyScreen({
   isAuthConfigured = false,
   onAuthSignIn,
   onAuthSignUp,
+  onAuthGoogleSignIn,
   onAuthResetPassword,
   onAuthSignOut,
   onRefreshPremiumWallet,
@@ -860,6 +889,7 @@ export default function LobbyScreen({
         isAuthConfigured={isAuthConfigured}
         onSignIn={onAuthSignIn}
         onSignUp={onAuthSignUp}
+        onGoogleSignIn={onAuthGoogleSignIn}
         onResetPassword={onAuthResetPassword}
         afterSuccess={() => {
           if (openPremiumAfterLogin) {

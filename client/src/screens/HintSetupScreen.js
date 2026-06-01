@@ -306,6 +306,26 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
 }
 
 function SetupInfoModal({ visible, onClose }) {
+  const handleGoogleSignIn = async () => {
+    if (!isAuthConfigured || !onGoogleSignIn) {
+      setAuthError('تسجيل الدخول باستخدام Google غير مفعّل حالياً.');
+      setAuthNotice('');
+      return;
+    }
+
+    setLoading(true);
+    setAuthError('');
+    setAuthNotice('');
+
+    try {
+      await onGoogleSignIn?.();
+    } catch (error) {
+      setAuthError(error?.message || 'تعذر تسجيل الدخول باستخدام Google.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!visible) return null;
 
   return (
@@ -431,6 +451,7 @@ function AuthModal({
   onClose,
   onSignIn,
   onSignUp,
+  onGoogleSignIn,
   onResetPassword,
   isAuthConfigured,
   afterSuccess
@@ -554,6 +575,21 @@ function AuthModal({
 <Text style={styles.authHintText}>
   استخدم بريدًا حقيقيًا تستطيع فتحه، لأنه ضروري لاسترجاع كلمة السر ورصيد Premium.
 </Text>
+
+        <Pressable
+          onPress={handleGoogleSignIn}
+          disabled={loading || !isAuthConfigured || !onGoogleSignIn}
+          style={({ pressed }) => [
+            styles.authSubmitButton,
+            (loading || !isAuthConfigured || !onGoogleSignIn) && styles.disabledSoft,
+            pressed && !loading && styles.pressed
+          ]}
+        >
+          <MaterialCommunityIcons name="google" size={20} color={NAVY} />
+          <Text style={styles.authSubmitButtonText}>
+            {loading ? 'جاري فتح Google...' : 'الدخول باستخدام Google'}
+          </Text>
+        </Pressable>
 
         {mode === 'signup' && (
           <AuthField
@@ -997,6 +1033,7 @@ export default function HintSetupScreen({
   isAuthConfigured = false,
   onAuthSignIn,
   onAuthSignUp,
+  onAuthGoogleSignIn,
   onAuthResetPassword,
   onPremiumPurchasePackage,
   onPremiumTestPurchase,
@@ -1503,6 +1540,7 @@ export default function HintSetupScreen({
         isAuthConfigured={isAuthConfigured}
         onSignIn={onAuthSignIn}
         onSignUp={onAuthSignUp}
+        onGoogleSignIn={onAuthGoogleSignIn}
         onResetPassword={onAuthResetPassword}
         afterSuccess={() => {
           if (pendingPremiumAfterLogin) {

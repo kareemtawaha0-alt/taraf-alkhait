@@ -504,6 +504,32 @@ export default function App() {
     }
   }, [loadPremiumWallet]);
 
+  const signInWithGoogle = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('إعدادات Supabase غير موجودة في client/.env');
+    }
+
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin.replace(/\/$/, '')
+        : String(process.env.EXPO_PUBLIC_APP_URL || process.env.EXPO_PUBLIC_WEB_URL || '').replace(/\/$/, '');
+
+    setAuthLoading(true);
+
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: origin ? { redirectTo: origin } : undefined
+      });
+
+      if (authError) throw authError;
+
+      return data;
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
   const sendPasswordResetEmail = useCallback(async ({ email }) => {
     if (!isSupabaseConfigured || !supabase) {
       throw new Error('إعدادات Supabase غير موجودة في client/.env');
@@ -1178,6 +1204,7 @@ export default function App() {
             onPremiumPurchasePackage={purchasePremiumPackage}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
+            onAuthGoogleSignIn={signInWithGoogle}
             onAuthResetPassword={sendPasswordResetEmail}
             onAuthSignOut={signOutAuth}
             onCreateRoom={createRoom}
@@ -1196,6 +1223,7 @@ export default function App() {
             isAuthConfigured={isSupabaseConfigured}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
+            onAuthGoogleSignIn={signInWithGoogle}
             onAuthResetPassword={sendPasswordResetEmail}
             onPremiumPurchasePackage={purchasePremiumPackage}
             onRefreshPremiumWallet={loadPremiumWallet}
@@ -1230,6 +1258,7 @@ export default function App() {
             isAuthConfigured={isSupabaseConfigured}
             onAuthSignIn={signInWithEmail}
             onAuthSignUp={signUpWithEmail}
+            onAuthGoogleSignIn={signInWithGoogle}
             onAuthResetPassword={sendPasswordResetEmail}
             onPremiumPurchasePackage={purchasePremiumPackage}
             onRefreshPremiumWallet={loadPremiumWallet}
