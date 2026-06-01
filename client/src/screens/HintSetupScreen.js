@@ -205,6 +205,14 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
       <Pressable style={styles.topPopupBackdrop} onPress={onClose} />
 
       <View style={styles.topPopupCard}>
+        <Pressable
+          onPress={onClose}
+          style={({ pressed }) => [styles.topPopupCloseX, pressed && styles.pressed]}
+          hitSlop={10}
+        >
+          <MaterialCommunityIcons name="close" size={18} color={WHITE} />
+        </Pressable>
+
         <View style={styles.topPopupIcon}>
           <MaterialCommunityIcons
             name={isShare ? 'share-variant' : isContact ? 'message-text-outline' : 'help-circle-outline'}
@@ -793,6 +801,7 @@ function PremiumStoreModal({
 }) {
   const credits = Number(premiumWallet?.premiumGameCredits || 0);
   const [purchasingPackageId, setPurchasingPackageId] = useState(null);
+  const [discountCode, setDiscountCode] = useState('');
 
   const choosePackage = async (pack) => {
     if (!authUser) {
@@ -809,10 +818,12 @@ function PremiumStoreModal({
       return;
     }
 
+    const cleanDiscountCode = String(discountCode || '').trim().toUpperCase();
+
     setPurchasingPackageId(pack.id);
 
     try {
-      await onPurchasePackage(pack.id);
+      await onPurchasePackage(pack.id, cleanDiscountCode ? { discountCode: cleanDiscountCode } : undefined);
 
       Alert.alert(
         'تابع الدفع',
@@ -854,6 +865,23 @@ function PremiumStoreModal({
             <MaterialCommunityIcons name="ticket-confirmation-outline" size={16} color={ORANGE_LIGHT} />
             <Text style={styles.currentCreditsText}>
               رصيدك الحالي: {walletLoading ? '...' : credits} ألعاب Premium
+            </Text>
+          </View>
+
+          <View style={styles.premiumDiscountBlock}>
+            <Text style={styles.premiumDiscountLabel}>كود الخصم - اختياري</Text>
+            <TextInput
+              value={discountCode}
+              onChangeText={(text) => setDiscountCode(String(text || '').toUpperCase().replace(/\s+/g, ''))}
+              placeholder="مثال: LAUNCH20"
+              placeholderTextColor="rgba(255,255,255,0.42)"
+              style={styles.premiumDiscountInput}
+              textAlign="right"
+              autoCapitalize="characters"
+              maxLength={32}
+            />
+            <Text style={styles.premiumDiscountHint}>
+              إذا كان الكود صحيحًا، سيُطبّق الخصم تلقائيًا في صفحة الدفع.
             </Text>
           </View>
 
@@ -1031,7 +1059,7 @@ export default function HintSetupScreen({
   const [pendingPremiumAfterLogin, setPendingPremiumAfterLogin] = useState(false);
   const [shareInfo, setShareInfo] = useState(null);
   const [showContactInfo, setShowContactInfo] = useState(false);
-  const [topPopup, setTopPopup] = useState(null);
+  const [topPopup, setTopPopup] = useState('howToPlay');
   const [isStartingGame, setIsStartingGame] = useState(false);
   const startResetTimerRef = useRef(null);
 
@@ -2507,6 +2535,51 @@ gameNameField: {
     textAlign: 'right',
     marginTop: 2
   },
+  premiumDiscountBlock: {
+    width: '100%',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 12,
+    marginBottom: 10,
+    alignItems: 'stretch'
+  },
+
+  premiumDiscountLabel: {
+    color: ORANGE_LIGHT,
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    marginBottom: 7
+  },
+
+  premiumDiscountInput: {
+    minHeight: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(0,0,0,0.16)',
+    color: WHITE,
+    fontSize: 14,
+    fontWeight: '900',
+    paddingHorizontal: 12,
+    writingDirection: 'ltr'
+  },
+
+  premiumDiscountHint: {
+    color: 'rgba(255,255,255,0.56)',
+    fontSize: 10,
+    fontWeight: '800',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    lineHeight: 15,
+    marginTop: 6
+  },
+
   premiumStoreNote: {
     color: 'rgba(255,255,255,0.66)',
     fontSize: 12,
@@ -2770,7 +2843,23 @@ gameNameField: {
     shadowOpacity: 0.32,
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 12 },
-    elevation: 10000
+    elevation: 10000,
+    position: 'relative'
+  },
+
+  topPopupCloseX: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.20)',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10
   },
 
   topPopupIcon: {

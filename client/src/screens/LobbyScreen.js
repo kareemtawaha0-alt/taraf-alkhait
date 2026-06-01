@@ -493,6 +493,7 @@ function PremiumStoreModal({
 }) {
   const credits = Number(premiumWallet?.premiumGameCredits || 0);
   const [purchasingPackageId, setPurchasingPackageId] = useState(null);
+  const [discountCode, setDiscountCode] = useState('');
 
   const choosePackage = async (pack) => {
     if (!authUser) {
@@ -509,10 +510,12 @@ function PremiumStoreModal({
       return;
     }
 
+    const cleanDiscountCode = String(discountCode || '').trim().toUpperCase();
+
     setPurchasingPackageId(pack.id);
 
     try {
-      await onPurchasePackage(pack.id);
+      await onPurchasePackage(pack.id, cleanDiscountCode ? { discountCode: cleanDiscountCode } : undefined);
 
       Alert.alert(
         'تابع الدفع',
@@ -550,6 +553,23 @@ function PremiumStoreModal({
           <MaterialCommunityIcons name="ticket-confirmation-outline" size={18} color="#FF8A1F" />
           <Text style={styles.currentCreditsText}>
             رصيدك الحالي: {walletLoading ? '...' : credits} ألعاب Premium
+          </Text>
+        </View>
+
+        <View style={styles.premiumDiscountBlock}>
+          <Text style={styles.premiumDiscountLabel}>كود الخصم - اختياري</Text>
+          <TextInput
+            value={discountCode}
+            onChangeText={(text) => setDiscountCode(String(text || '').toUpperCase().replace(/\s+/g, ''))}
+            placeholder="مثال: LAUNCH20"
+            placeholderTextColor="rgba(255,255,255,0.42)"
+            style={styles.premiumDiscountInput}
+            textAlign="right"
+            autoCapitalize="characters"
+            maxLength={32}
+          />
+          <Text style={styles.premiumDiscountHint}>
+            إذا كان الكود صحيحًا، سيُطبّق الخصم تلقائيًا في صفحة الدفع.
           </Text>
         </View>
 
@@ -1130,6 +1150,51 @@ content: {
     writingDirection: 'rtl',
     textAlign: 'right',
     marginTop: 2
+  },
+
+  premiumDiscountBlock: {
+    width: '100%',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 12,
+    marginBottom: 10,
+    alignItems: 'stretch'
+  },
+
+  premiumDiscountLabel: {
+    color: '#FF8A1F',
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    marginBottom: 7
+  },
+
+  premiumDiscountInput: {
+    minHeight: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(0,0,0,0.16)',
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
+    paddingHorizontal: 12,
+    writingDirection: 'ltr'
+  },
+
+  premiumDiscountHint: {
+    color: 'rgba(255,255,255,0.56)',
+    fontSize: 10,
+    fontWeight: '800',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    lineHeight: 15,
+    marginTop: 6
   },
 
   premiumStoreNote: {

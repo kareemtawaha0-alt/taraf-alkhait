@@ -393,7 +393,11 @@ export default function App() {
   }, [authUser, loadPremiumWallet]);
 
 
-  const purchasePremiumPackage = useCallback(async (productId) => {
+  const purchasePremiumPackage = useCallback(async (productId, options = {}) => {
+    const discountCode = typeof options === 'string'
+      ? options
+      : String(options?.discountCode || '').trim().toUpperCase();
+
     if (!isSupabaseConfigured || !supabase) {
       throw new Error('إعدادات Supabase غير موجودة.');
     }
@@ -415,7 +419,8 @@ export default function App() {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          productId
+          productId,
+          discountCode: discountCode || undefined
         })
       });
 

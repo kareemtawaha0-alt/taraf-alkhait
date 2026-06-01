@@ -61,6 +61,15 @@ function getPackage(productId) {
   return LEMON_PACKAGES[clean] || null;
 }
 
+function normalizeDiscountCode(value) {
+  return String(value || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '')
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 64);
+}
+
 function timingSafeEqualHex(a, b) {
   const left = Buffer.from(String(a || ''), 'hex');
   const right = Buffer.from(String(b || ''), 'hex');
@@ -101,7 +110,7 @@ function readOrderStatus(payload) {
   return String(payload?.data?.attributes?.status || payload?.data?.attributes?.status_formatted || '').trim();
 }
 
-async function createLemonCheckout({ user, pack }) {
+async function createLemonCheckout({ user, pack, discountCode = '' }) {
   if (!LEMON_API_KEY) {
     throw createPublicError('LEMON_SQUEEZY_API_KEY غير مضبوط في السيرفر.', 500);
   }
@@ -148,6 +157,7 @@ async function createLemonCheckout({ user, pack }) {
           checkout_data: {
             email: user.email || undefined,
             name: displayName || undefined,
+            discount_code: discountCode || undefined,
             custom: {
               userId: String(user.id),
               email: user.email || '',
@@ -202,6 +212,7 @@ router.post('/create-checkout', async (req, res) => {
   try {
     const token = getBearerToken(req);
     const productId = String(req.body?.productId || req.body?.packageId || '').trim();
+    const discountCode = normalizeDiscountCode(req.body?.discountCode || req.body?.discount || '');
     const pack = getPackage(productId);
 
     if (!pack) {
@@ -218,7 +229,8 @@ router.post('/create-checkout', async (req, res) => {
         ...authUser,
         displayName: user.displayName || ''
       },
-      pack
+      pack,
+      discountCode
     });
 
     res.json({
