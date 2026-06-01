@@ -23,6 +23,20 @@ function emitError(socket, error) {
 }
 
 function registerSocketHandlers(io) {
+  const cleanupInterval = setInterval(() => {
+    try {
+      const stats = engine.cleanupOldRooms?.();
+
+      if (stats?.removed) {
+        console.log('[room-cleanup] removed old rooms', stats);
+      }
+    } catch (error) {
+      console.error('[room-cleanup] failed:', error);
+    }
+  }, 10 * 60 * 1000);
+
+  cleanupInterval.unref?.();
+
   io.on('connection', (socket) => {
     socket.on(SOCKET_EVENTS.CREATE_ROOM, (payload = {}) => {
       try {
