@@ -66,10 +66,10 @@ const LEGAL_LINKS = [
 ];
 
 const WORD_PACK_PRELOAD_IMAGES = [
-  require('../assets/word-packs/random.png'),
-  require('../assets/word-packs/football-hard.png'),
-  require('../assets/word-packs/entertainment-hard.png'),
-  require('../assets/word-packs/english.png')
+  require('../assets/word-packs/random.webp'),
+  require('../assets/word-packs/football-hard.webp'),
+  require('../assets/word-packs/entertainment-hard.webp'),
+  require('../assets/word-packs/english.webp')
 ];
 
 function resolveImageUri(source) {

@@ -125,10 +125,10 @@ const WORD_PACKS = [
 ];
 
 const WORD_PACK_IMAGES = {
-  random: require('../assets/word-packs/random.png'),
-  football_hard: require('../assets/word-packs/football-hard.png'),
-  entertainment_hard: require('../assets/word-packs/entertainment-hard.png'),
-  english: require('../assets/word-packs/english.png')
+  random: require('../assets/word-packs/random.webp'),
+  football_hard: require('../assets/word-packs/football-hard.webp'),
+  entertainment_hard: require('../assets/word-packs/entertainment-hard.webp'),
+  english: require('../assets/word-packs/english.webp')
 };
 
 const PREMIUM_PACKAGES = [
