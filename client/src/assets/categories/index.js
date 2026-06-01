@@ -1,276 +1,276 @@
 export const CATEGORY_IMAGES = {
-  QUICK_THINKING: require('./quick-thinking.png'),
-  quickThinking: require('./quick-thinking.png'),
-  quick_thinking: require('./quick-thinking.png'),
-  'quick-thinking': require('./quick-thinking.png'),
-
-  EMOJI: require('./emoji.png'),
-  emoji: require('./emoji.png'),
-
-  CLASSIC_HINT: require('./classic-hint.png'),
-  classicHint: require('./classic-hint.png'),
-  classic_hint: require('./classic-hint.png'),
-  'classic-hint': require('./classic-hint.png'),
-
-  ACTING: require('./acting.png'),
-  acting: require('./acting.png'),
-
-  GENERAL_QUESTIONS: require('./general-questions.png'),
-  generalQuestions: require('./general-questions.png'),
-  general_questions: require('./general-questions.png'),
-  'general-questions': require('./general-questions.png'),
-
-  MEMORY: require('./memory.png'),
-  memory: require('./memory.png'),
-
-  REVERSE: require('./reverse.png'),
-  reverse: require('./reverse.png'),
-
-  GUESS_PLAYER: require('./guess-player.png'),
-  guessPlayer: require('./guess-player.png'),
-  guess_player: require('./guess-player.png'),
-  'guess-player': require('./guess-player.png'),
-
-  COMMON_CLUB: require('./common-club.png'),
-  commonClub: require('./common-club.png'),
-  common_club: require('./common-club.png'),
-  'common-club': require('./common-club.png'),
-
-  WORD_BY_WORD: require('./word-by-word.png'),
-  wordByWord: require('./word-by-word.png'),
-  word_by_word: require('./word-by-word.png'),
-  'word-by-word': require('./word-by-word.png'),
-
-  BLURRED_GENERAL: require('./blurred-general.png'),
-  blurredGeneral: require('./blurred-general.png'),
-  blurred_general: require('./blurred-general.png'),
-  'blurred-general': require('./blurred-general.png'),
-
-  BLURRED_PLAYER: require('./blurred-player.png'),
-  blurredPlayer: require('./blurred-player.png'),
-  blurred_player: require('./blurred-player.png'),
-  'blurred-player': require('./blurred-player.png'),
-
-  SORT_IT: require('./sort-it.png'),
-  sortIt: require('./sort-it.png'),
-  sort_it: require('./sort-it.png'),
-  'sort-it': require('./sort-it.png'),
-
-  GUESS_SOUND: require('./guess-sound.png'),
-  guessSound: require('./guess-sound.png'),
-  guess_sound: require('./guess-sound.png'),
-  'guess-sound': require('./guess-sound.png'),
-
-  WHATS_MISSING: require('./whats-missing.png'),
-  whatsMissing: require('./whats-missing.png'),
-  whats_missing: require('./whats-missing.png'),
-  'whats-missing': require('./whats-missing.png'),
-
-  FASTEST_BUTTON: require('./fastest-button.png'),
-  fastestButton: require('./fastest-button.png'),
-  fastest_button: require('./fastest-button.png'),
-  'fastest-button': require('./fastest-button.png'),
-
-  SPOT_MISTAKE: require('./spot-mistake.png'),
-  spotMistake: require('./spot-mistake.png'),
-  spot_mistake: require('./spot-mistake.png'),
-  'spot-mistake': require('./spot-mistake.png'),
-
-  DRAW_AND_GUESS: require('./draw-and-guess.png'),
-  drawAndGuess: require('./draw-and-guess.png'),
-  draw_and_guess: require('./draw-and-guess.png'),
-  'draw-and-guess': require('./draw-and-guess.png'),
-
-  PLAYER_CAREER: require('./player-career.png'),
-  playerCareer: require('./player-career.png'),
-  player_career: require('./player-career.png'),
-  'player-career': require('./player-career.png'),
-
-  GUESS_JERSEY: require('./guess-jersey.png'),
-  guessJersey: require('./guess-jersey.png'),
-  guess_jersey: require('./guess-jersey.png'),
-  'guess-jersey': require('./guess-jersey.png'),
-
-  CELEBRATION: require('./celebration.png'),
-  celebration: require('./celebration.png'),
-
-  STADIUM: require('./stadium.png'),
-  stadium: require('./stadium.png'),
-
-  TRANSFER_OR_RUMOR: require('./transfer-or-rumor.png'),
-  transferOrRumor: require('./transfer-or-rumor.png'),
-  transfer_or_rumor: require('./transfer-or-rumor.png'),
-  'transfer-or-rumor': require('./transfer-or-rumor.png'),
-
-  GUESS_COACH: require('./guess-coach.png'),
-  guessCoach: require('./guess-coach.png'),
-  guess_coach: require('./guess-coach.png'),
-  'guess-coach': require('./guess-coach.png'),
-
-  MISSING_LINEUP: require('./missing-lineup.png'),
-  missingLineup: require('./missing-lineup.png'),
-  missing_lineup: require('./missing-lineup.png'),
-  'missing-lineup': require('./missing-lineup.png'),
-
-  COMMENT_IT: require('./comment-it.png'),
-  commentIt: require('./comment-it.png'),
-  comment_it: require('./comment-it.png'),
-  'comment-it': require('./comment-it.png'),
-
-  GUESS_NATIONAL_TEAM: require('./guess-national-team.png'),
-  guessNationalTeam: require('./guess-national-team.png'),
-  guess_national_team: require('./guess-national-team.png'),
-  'guess-national-team': require('./guess-national-team.png'),
-
-  PLAYER_CLUB_TITLE: require('./player-club-title.png'),
-  playerClubTitle: require('./player-club-title.png'),
-  player_club_title: require('./player-club-title.png'),
-  'player-club-title': require('./player-club-title.png'),
-
-  HIDDEN_PLAYER: require('./hidden-player.png'),
-  hiddenPlayer: require('./hidden-player.png'),
-  hidden_player: require('./hidden-player.png'),
-  'hidden-player': require('./hidden-player.png'),
-
-  FOOTBALL_HINT: require('./football-hint.png'),
-  footballHint: require('./football-hint.png'),
-  football_hint: require('./football-hint.png'),
-  'football-hint': require('./football-hint.png'),
-
-  GUESS_PRICE: require('./guess-price.png'),
-  guessPrice: require('./guess-price.png'),
-  guess_price: require('./guess-price.png'),
-  'guess-price': require('./guess-price.png'),
-
-  PRODUCT_NAME: require('./product-name.png'),
-  productName: require('./product-name.png'),
-  product_name: require('./product-name.png'),
-  'product-name': require('./product-name.png'),
-
-  SPOT_DIFFERENCE: require('./spot-difference.png'),
-  spotDifference: require('./spot-difference.png'),
-  spot_difference: require('./spot-difference.png'),
-  'spot-difference': require('./spot-difference.png'),
-
-  KEEP_IN_MIND: require('./keep-in-mind.png'),
-  keepInMind: require('./keep-in-mind.png'),
-  keep_in_mind: require('./keep-in-mind.png'),
-  'keep-in-mind': require('./keep-in-mind.png'),
-
-  FROM_SHADOW: require('./from-shadow.png'),
-  fromShadow: require('./from-shadow.png'),
-  from_shadow: require('./from-shadow.png'),
-  'from-shadow': require('./from-shadow.png'),
-
-  ZOOM_IN: require('./zoom-in.png'),
-  zoomIn: require('./zoom-in.png'),
-  zoom_in: require('./zoom-in.png'),
-  'zoom-in': require('./zoom-in.png'),
-
-  OPEN_IMAGE: require('./open-image.png'),
-  openImage: require('./open-image.png'),
-  open_image: require('./open-image.png'),
-  'open-image': require('./open-image.png'),
-
-  MISSING_COUNTRY: require('./missing-country.png'),
-  missingCountry: require('./missing-country.png'),
-  missing_country: require('./missing-country.png'),
-  'missing-country': require('./missing-country.png'),
-
-  QURAN: require('./quran.png'),
-  quran: require('./quran.png'),
-
-  PROPHETS: require('./prophets.png'),
-  prophets: require('./prophets.png'),
-
-  COMPANIONS: require('./companions.png'),
-  companions: require('./companions.png'),
-
-  SEERAH: require('./seerah.png'),
-  seerah: require('./seerah.png'),
-
-  ISLAMIC_GENERAL: require('./islamic-general.png'),
-  islamicGeneral: require('./islamic-general.png'),
-  islamic_general: require('./islamic-general.png'),
-  'islamic-general': require('./islamic-general.png'),
-
-  FIFA: require('./fifa.png'),
-  fifa: require('./fifa.png'),
-
-  COACHES: require('./coaches.png'),
-  coaches: require('./coaches.png'),
-
-  PLAYER_HAIRSTYLE: require('./player-hairstyle.png'),
-  playerHairstyle: require('./player-hairstyle.png'),
-  player_hairstyle: require('./player-hairstyle.png'),
-  'player-hairstyle': require('./player-hairstyle.png'),
-
-  FOOTBALL_AWARDS: require('./football-awards.png'),
-  footballAwards: require('./football-awards.png'),
-  football_awards: require('./football-awards.png'),
-  'football-awards': require('./football-awards.png'),
-
-  TRANSFERS: require('./transfers.png'),
-  transfers: require('./transfers.png'),
-
-  CAPITALS_CITIES: require('./capitals-cities.png'),
-  capitalsCities: require('./capitals-cities.png'),
-  capitals_cities: require('./capitals-cities.png'),
-  'capitals-cities': require('./capitals-cities.png'),
-
-  FLAGS: require('./flags.png'),
-  flags: require('./flags.png'),
-
-  LANDMARKS: require('./landmarks.png'),
-  landmarks: require('./landmarks.png'),
-
-  CURRENCIES: require('./currencies.png'),
-  currencies: require('./currencies.png'),
-
-  BORDERS_NEIGHBORS: require('./borders-neighbors.png'),
-  bordersNeighbors: require('./borders-neighbors.png'),
-  borders_neighbors: require('./borders-neighbors.png'),
-  'borders-neighbors': require('./borders-neighbors.png'),
-
-  MOVIES: require('./movies.png'),
-  movies: require('./movies.png'),
-
-  CARTOON: require('./cartoon.png'),
-  cartoon: require('./cartoon.png'),
-
-  ANIME: require('./anime.png'),
-  anime: require('./anime.png'),
-
-  KIDS: require('./kids.png'),
-  kids: require('./kids.png'),
-
-  ANIMALS: require('./animals.png'),
-  animals: require('./animals.png'),
-
-  GENERAL_SPORTS: require('./general-sports.png'),
-  generalSports: require('./general-sports.png'),
-  general_sports: require('./general-sports.png'),
-  'general-sports': require('./general-sports.png'),
-
-  STYLE_BEAUTY: require('./style-beauty.png'),
-  styleBeauty: require('./style-beauty.png'),
-  style_beauty: require('./style-beauty.png'),
-  'style-beauty': require('./style-beauty.png'),
-
-  BRANDS: require('./brands.png'),
-  brands: require('./brands.png'),
-
-  CARS: require('./cars.png'),
-  cars: require('./cars.png'),
-
-  TECHNOLOGY: require('./technology.png'),
-  technology: require('./technology.png'),
-
-  TRENDS: require('./trends.png'),
-  trends: require('./trends.png'),
-
-  STOCKS_TRADING: require('./stocks-trading.png'),
-  stocksTrading: require('./stocks-trading.png'),
-  stocks_trading: require('./stocks-trading.png'),
-  'stocks-trading': require('./stocks-trading.png')
+  QUICK_THINKING: require('./quick-thinking.webp'),
+  quickThinking: require('./quick-thinking.webp'),
+  quick_thinking: require('./quick-thinking.webp'),
+  'quick-thinking': require('./quick-thinking.webp'),
+
+  EMOJI: require('./emoji.webp'),
+  emoji: require('./emoji.webp'),
+
+  CLASSIC_HINT: require('./classic-hint.webp'),
+  classicHint: require('./classic-hint.webp'),
+  classic_hint: require('./classic-hint.webp'),
+  'classic-hint': require('./classic-hint.webp'),
+
+  ACTING: require('./acting.webp'),
+  acting: require('./acting.webp'),
+
+  GENERAL_QUESTIONS: require('./general-questions.webp'),
+  generalQuestions: require('./general-questions.webp'),
+  general_questions: require('./general-questions.webp'),
+  'general-questions': require('./general-questions.webp'),
+
+  MEMORY: require('./memory.webp'),
+  memory: require('./memory.webp'),
+
+  REVERSE: require('./reverse.webp'),
+  reverse: require('./reverse.webp'),
+
+  GUESS_PLAYER: require('./guess-player.webp'),
+  guessPlayer: require('./guess-player.webp'),
+  guess_player: require('./guess-player.webp'),
+  'guess-player': require('./guess-player.webp'),
+
+  COMMON_CLUB: require('./common-club.webp'),
+  commonClub: require('./common-club.webp'),
+  common_club: require('./common-club.webp'),
+  'common-club': require('./common-club.webp'),
+
+  WORD_BY_WORD: require('./word-by-word.webp'),
+  wordByWord: require('./word-by-word.webp'),
+  word_by_word: require('./word-by-word.webp'),
+  'word-by-word': require('./word-by-word.webp'),
+
+  BLURRED_GENERAL: require('./blurred-general.webp'),
+  blurredGeneral: require('./blurred-general.webp'),
+  blurred_general: require('./blurred-general.webp'),
+  'blurred-general': require('./blurred-general.webp'),
+
+  BLURRED_PLAYER: require('./blurred-player.webp'),
+  blurredPlayer: require('./blurred-player.webp'),
+  blurred_player: require('./blurred-player.webp'),
+  'blurred-player': require('./blurred-player.webp'),
+
+  SORT_IT: require('./sort-it.webp'),
+  sortIt: require('./sort-it.webp'),
+  sort_it: require('./sort-it.webp'),
+  'sort-it': require('./sort-it.webp'),
+
+  GUESS_SOUND: require('./guess-sound.webp'),
+  guessSound: require('./guess-sound.webp'),
+  guess_sound: require('./guess-sound.webp'),
+  'guess-sound': require('./guess-sound.webp'),
+
+  WHATS_MISSING: require('./whats-missing.webp'),
+  whatsMissing: require('./whats-missing.webp'),
+  whats_missing: require('./whats-missing.webp'),
+  'whats-missing': require('./whats-missing.webp'),
+
+  FASTEST_BUTTON: require('./fastest-button.webp'),
+  fastestButton: require('./fastest-button.webp'),
+  fastest_button: require('./fastest-button.webp'),
+  'fastest-button': require('./fastest-button.webp'),
+
+  SPOT_MISTAKE: require('./spot-mistake.webp'),
+  spotMistake: require('./spot-mistake.webp'),
+  spot_mistake: require('./spot-mistake.webp'),
+  'spot-mistake': require('./spot-mistake.webp'),
+
+  DRAW_AND_GUESS: require('./draw-and-guess.webp'),
+  drawAndGuess: require('./draw-and-guess.webp'),
+  draw_and_guess: require('./draw-and-guess.webp'),
+  'draw-and-guess': require('./draw-and-guess.webp'),
+
+  PLAYER_CAREER: require('./player-career.webp'),
+  playerCareer: require('./player-career.webp'),
+  player_career: require('./player-career.webp'),
+  'player-career': require('./player-career.webp'),
+
+  GUESS_JERSEY: require('./guess-jersey.webp'),
+  guessJersey: require('./guess-jersey.webp'),
+  guess_jersey: require('./guess-jersey.webp'),
+  'guess-jersey': require('./guess-jersey.webp'),
+
+  CELEBRATION: require('./celebration.webp'),
+  celebration: require('./celebration.webp'),
+
+  STADIUM: require('./stadium.webp'),
+  stadium: require('./stadium.webp'),
+
+  TRANSFER_OR_RUMOR: require('./transfer-or-rumor.webp'),
+  transferOrRumor: require('./transfer-or-rumor.webp'),
+  transfer_or_rumor: require('./transfer-or-rumor.webp'),
+  'transfer-or-rumor': require('./transfer-or-rumor.webp'),
+
+  GUESS_COACH: require('./guess-coach.webp'),
+  guessCoach: require('./guess-coach.webp'),
+  guess_coach: require('./guess-coach.webp'),
+  'guess-coach': require('./guess-coach.webp'),
+
+  MISSING_LINEUP: require('./missing-lineup.webp'),
+  missingLineup: require('./missing-lineup.webp'),
+  missing_lineup: require('./missing-lineup.webp'),
+  'missing-lineup': require('./missing-lineup.webp'),
+
+  COMMENT_IT: require('./comment-it.webp'),
+  commentIt: require('./comment-it.webp'),
+  comment_it: require('./comment-it.webp'),
+  'comment-it': require('./comment-it.webp'),
+
+  GUESS_NATIONAL_TEAM: require('./guess-national-team.webp'),
+  guessNationalTeam: require('./guess-national-team.webp'),
+  guess_national_team: require('./guess-national-team.webp'),
+  'guess-national-team': require('./guess-national-team.webp'),
+
+  PLAYER_CLUB_TITLE: require('./player-club-title.webp'),
+  playerClubTitle: require('./player-club-title.webp'),
+  player_club_title: require('./player-club-title.webp'),
+  'player-club-title': require('./player-club-title.webp'),
+
+  HIDDEN_PLAYER: require('./hidden-player.webp'),
+  hiddenPlayer: require('./hidden-player.webp'),
+  hidden_player: require('./hidden-player.webp'),
+  'hidden-player': require('./hidden-player.webp'),
+
+  FOOTBALL_HINT: require('./football-hint.webp'),
+  footballHint: require('./football-hint.webp'),
+  football_hint: require('./football-hint.webp'),
+  'football-hint': require('./football-hint.webp'),
+
+  GUESS_PRICE: require('./guess-price.webp'),
+  guessPrice: require('./guess-price.webp'),
+  guess_price: require('./guess-price.webp'),
+  'guess-price': require('./guess-price.webp'),
+
+  PRODUCT_NAME: require('./product-name.webp'),
+  productName: require('./product-name.webp'),
+  product_name: require('./product-name.webp'),
+  'product-name': require('./product-name.webp'),
+
+  SPOT_DIFFERENCE: require('./spot-difference.webp'),
+  spotDifference: require('./spot-difference.webp'),
+  spot_difference: require('./spot-difference.webp'),
+  'spot-difference': require('./spot-difference.webp'),
+
+  KEEP_IN_MIND: require('./keep-in-mind.webp'),
+  keepInMind: require('./keep-in-mind.webp'),
+  keep_in_mind: require('./keep-in-mind.webp'),
+  'keep-in-mind': require('./keep-in-mind.webp'),
+
+  FROM_SHADOW: require('./from-shadow.webp'),
+  fromShadow: require('./from-shadow.webp'),
+  from_shadow: require('./from-shadow.webp'),
+  'from-shadow': require('./from-shadow.webp'),
+
+  ZOOM_IN: require('./zoom-in.webp'),
+  zoomIn: require('./zoom-in.webp'),
+  zoom_in: require('./zoom-in.webp'),
+  'zoom-in': require('./zoom-in.webp'),
+
+  OPEN_IMAGE: require('./open-image.webp'),
+  openImage: require('./open-image.webp'),
+  open_image: require('./open-image.webp'),
+  'open-image': require('./open-image.webp'),
+
+  MISSING_COUNTRY: require('./missing-country.webp'),
+  missingCountry: require('./missing-country.webp'),
+  missing_country: require('./missing-country.webp'),
+  'missing-country': require('./missing-country.webp'),
+
+  QURAN: require('./quran.webp'),
+  quran: require('./quran.webp'),
+
+  PROPHETS: require('./prophets.webp'),
+  prophets: require('./prophets.webp'),
+
+  COMPANIONS: require('./companions.webp'),
+  companions: require('./companions.webp'),
+
+  SEERAH: require('./seerah.webp'),
+  seerah: require('./seerah.webp'),
+
+  ISLAMIC_GENERAL: require('./islamic-general.webp'),
+  islamicGeneral: require('./islamic-general.webp'),
+  islamic_general: require('./islamic-general.webp'),
+  'islamic-general': require('./islamic-general.webp'),
+
+  FIFA: require('./fifa.webp'),
+  fifa: require('./fifa.webp'),
+
+  COACHES: require('./coaches.webp'),
+  coaches: require('./coaches.webp'),
+
+  PLAYER_HAIRSTYLE: require('./player-hairstyle.webp'),
+  playerHairstyle: require('./player-hairstyle.webp'),
+  player_hairstyle: require('./player-hairstyle.webp'),
+  'player-hairstyle': require('./player-hairstyle.webp'),
+
+  FOOTBALL_AWARDS: require('./football-awards.webp'),
+  footballAwards: require('./football-awards.webp'),
+  football_awards: require('./football-awards.webp'),
+  'football-awards': require('./football-awards.webp'),
+
+  TRANSFERS: require('./transfers.webp'),
+  transfers: require('./transfers.webp'),
+
+  CAPITALS_CITIES: require('./capitals-cities.webp'),
+  capitalsCities: require('./capitals-cities.webp'),
+  capitals_cities: require('./capitals-cities.webp'),
+  'capitals-cities': require('./capitals-cities.webp'),
+
+  FLAGS: require('./flags.webp'),
+  flags: require('./flags.webp'),
+
+  LANDMARKS: require('./landmarks.webp'),
+  landmarks: require('./landmarks.webp'),
+
+  CURRENCIES: require('./currencies.webp'),
+  currencies: require('./currencies.webp'),
+
+  BORDERS_NEIGHBORS: require('./borders-neighbors.webp'),
+  bordersNeighbors: require('./borders-neighbors.webp'),
+  borders_neighbors: require('./borders-neighbors.webp'),
+  'borders-neighbors': require('./borders-neighbors.webp'),
+
+  MOVIES: require('./movies.webp'),
+  movies: require('./movies.webp'),
+
+  CARTOON: require('./cartoon.webp'),
+  cartoon: require('./cartoon.webp'),
+
+  ANIME: require('./anime.webp'),
+  anime: require('./anime.webp'),
+
+  KIDS: require('./kids.webp'),
+  kids: require('./kids.webp'),
+
+  ANIMALS: require('./animals.webp'),
+  animals: require('./animals.webp'),
+
+  GENERAL_SPORTS: require('./general-sports.webp'),
+  generalSports: require('./general-sports.webp'),
+  general_sports: require('./general-sports.webp'),
+  'general-sports': require('./general-sports.webp'),
+
+  STYLE_BEAUTY: require('./style-beauty.webp'),
+  styleBeauty: require('./style-beauty.webp'),
+  style_beauty: require('./style-beauty.webp'),
+  'style-beauty': require('./style-beauty.webp'),
+
+  BRANDS: require('./brands.webp'),
+  brands: require('./brands.webp'),
+
+  CARS: require('./cars.webp'),
+  cars: require('./cars.webp'),
+
+  TECHNOLOGY: require('./technology.webp'),
+  technology: require('./technology.webp'),
+
+  TRENDS: require('./trends.webp'),
+  trends: require('./trends.webp'),
+
+  STOCKS_TRADING: require('./stocks-trading.webp'),
+  stocksTrading: require('./stocks-trading.webp'),
+  stocks_trading: require('./stocks-trading.webp'),
+  'stocks-trading': require('./stocks-trading.webp')
 };
