@@ -32,6 +32,8 @@
     .list{display:grid;gap:8px;max-height:330px;overflow:auto}
     .item{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:15px;padding:10px}
     .item small{display:block;color:rgba(255,255,255,.7);margin-top:5px;line-height:1.5;font-weight:700}
+    .questionSelectLine{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin-bottom:8px;color:#FDBA74;font-weight:900;font-size:13px}
+    .questionSelectLine input{width:auto;min-width:18px;height:18px;margin:0;accent-color:#FF8A1F}
 
     .categoryManagerList{display:grid;gap:9px;max-height:430px;overflow:auto;margin-top:12px}
     .categoryManagerItem{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:12px}
@@ -331,6 +333,13 @@ ADMIN_PASSWORD="اكتب_كلمة_سر_قوية"</div>
             </select>
           </div>
         </div>
+
+        <div class="actions">
+          <button class="ghost" onclick="toggleAllQuestionSelection(true)">تحديد الكل المعروض</button>
+          <button class="ghost" onclick="toggleAllQuestionSelection(false)">إلغاء التحديد</button>
+          <button onclick="deleteSelectedQuestions()">حذف المحدد</button>
+        </div>
+
         <div id="questionsCountBox" class="notice">اختار فئة حتى تظهر كل الأسئلة.</div>
         <div id="questionsList" class="list"></div>
       </section>
@@ -340,6 +349,7 @@ ADMIN_PASSWORD="اكتب_كلمة_سر_قوية"</div>
 
 <script>
 let opts={wordPacks:[],hintCategories:[]};
+let selectedQuestionIds = new Set();
 const $=id=>document.getElementById(id);
 const pass=()=>sessionStorage.getItem('adminPassword')||$('password')?.value||'';
 const esc=s=>String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -1088,6 +1098,74 @@ function getQuestionMainText(q){
 }
 
 
+
+function updateSelectedQuestionsCount(){
+  if(!$('questionsCountBox')) return;
+
+  const shown = Array.isArray(window.__lastHintQuestions) ? window.__lastHintQuestions.length : 0;
+  $('questionsCountBox').textContent =
+    `المعروض الآن: ${shown} سؤال\n` +
+    `المحدد للحذف: ${selectedQuestionIds.size}\n` +
+    `تقدر تحدد أكثر من سؤال وتحذفهم مرة واحدة.`;
+}
+
+function setQuestionSelected(id, checked){
+  if(checked){
+    selectedQuestionIds.add(id);
+  }else{
+    selectedQuestionIds.delete(id);
+  }
+
+  updateSelectedQuestionsCount();
+}
+
+function toggleAllQuestionSelection(checked){
+  const questions = Array.isArray(window.__lastHintQuestions) ? window.__lastHintQuestions : [];
+
+  questions.forEach((question) => {
+    if(checked){
+      selectedQuestionIds.add(question.id);
+    }else{
+      selectedQuestionIds.delete(question.id);
+    }
+  });
+
+  document.querySelectorAll('[data-question-select="true"]').forEach((input) => {
+    input.checked = checked;
+  });
+
+  updateSelectedQuestionsCount();
+}
+
+async function deleteSelectedQuestions(){
+  const ids = Array.from(selectedQuestionIds).filter(Boolean);
+
+  if(!ids.length){
+    alert('حدد سؤال واحد على الأقل.');
+    return;
+  }
+
+  const ok = confirm(`أكيد بدك تحذف ${ids.length} سؤال؟\nالحذف نهائي.`);
+  if(!ok) return;
+
+  try{
+    let deleted = 0;
+
+    for(const id of ids){
+      await api('/admin/api/hint-questions/' + encodeURIComponent(id), {method:'DELETE'});
+      deleted += 1;
+    }
+
+    selectedQuestionIds.clear();
+    msg(`تم حذف ${deleted} سؤال.`);
+    await loadQuestions();
+    await loadQuestionSummary();
+    await loadStats();
+  }catch(e){
+    alert(e.message);
+  }
+}
+
 async function loadQuestions(){
   const params = new URLSearchParams();
   params.set('categoryId', $('cat').value || '');
@@ -1099,11 +1177,10 @@ async function loadQuestions(){
   const d=await api('/admin/api/hint-questions?' + params.toString());
   window.__lastHintQuestions = d.questions || [];
 
-  if($('questionsCountBox')){
-    $('questionsCountBox').textContent =
-      `المعروض الآن: ${window.__lastHintQuestions.length} سؤال\n` +
-      `تقدر تعدل السؤال، تغيره FREE/PREMIUM، تغير الصعوبة، تعطله أو تحذفه.`;
-  }
+  const visibleQuestionIds = new Set(window.__lastHintQuestions.map((question) => question.id));
+  selectedQuestionIds = new Set(Array.from(selectedQuestionIds).filter((id) => visibleQuestionIds.has(id)));
+
+  updateSelectedQuestionsCount();
 
   $('questionsList').innerHTML=window.__lastHintQuestions.map(q=>{
     const nextTier = q.tier === 'PREMIUM' ? 'FREE' : 'PREMIUM';

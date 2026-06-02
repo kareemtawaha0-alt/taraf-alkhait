@@ -603,6 +603,61 @@ function isMissingLineupCategoryId(value) {
   );
 }
 
+function isPlayerCareerCategoryId(value) {
+  const clean = String(value || '').trim().toUpperCase();
+
+  return (
+    clean === 'PLAYER_CAREER' ||
+    clean === 'PLAYER-CAREER' ||
+    clean === 'CAREER_PATH' ||
+    clean === 'CAREER' ||
+    clean.includes('PLAYER_CAREER') ||
+    clean.includes('PLAYER-CAREER') ||
+    clean.includes('CAREER') ||
+    clean.includes('مسيرة') ||
+    clean.includes('المسيرة')
+  );
+}
+
+function parseCareerItem(value) {
+  const text = String(value || '').trim();
+  if (!text) return null;
+
+  if (text.includes('::')) {
+    const [club, ...periodParts] = text.split('::');
+    return {
+      club: String(club || '').trim(),
+      period: periodParts.join('::').trim()
+    };
+  }
+
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length > 1) {
+    return {
+      club: lines[0],
+      period: lines.slice(1).join(' ')
+    };
+  }
+
+  const match = text.match(/^(.*?)[\s،,:-]+((?:19|20)\d{2}\s*[-–—]\s*(?:(?:19|20)\d{2}|الآن|الحاضر|مستمر))$/);
+
+  if (match) {
+    return {
+      club: match[1].trim(),
+      period: match[2].replace(/[–—]/g, '-').trim()
+    };
+  }
+
+  return {
+    club: text,
+    period: ''
+  };
+}
+
 function getLineupRowsByFormation(formation, players = []) {
   const cleanFormation = String(formation || '').trim();
   const rowIndexMap = {
@@ -693,6 +748,35 @@ function MissingLineupBoard({ promptItems = [], accent = DS.gold }) {
   );
 }
 
+
+function PlayerCareerBoard({ promptItems = [], accent = DS.gold }) {
+  const careerItems = Array.isArray(promptItems)
+    ? promptItems.map(parseCareerItem).filter((item) => item?.club)
+    : [];
+
+  if (!careerItems.length) return null;
+
+  return (
+    <View style={styles.playerCareerWrap}>
+      {careerItems.map((item, index) => (
+        <React.Fragment key={`${item.club}-${item.period}-${index}`}>
+          <View style={[styles.playerCareerItem, { borderColor: `${accent}55` }]}>
+            <Text style={styles.playerCareerClub}>{item.club}</Text>
+            {!!item.period && (
+              <Text style={[styles.playerCareerPeriod, { color: accent }]}>
+                {item.period}
+              </Text>
+            )}
+          </View>
+
+          {index < careerItems.length - 1 && (
+            <Text style={[styles.playerCareerArrowText, { color: accent }]}>↓</Text>
+          )}
+        </React.Fragment>
+      ))}
+    </View>
+  );
+}
 
 function CurrentPowerUpNotice({ powerUp, game }) {
   if (!powerUp?.type) return null;
@@ -1114,6 +1198,10 @@ export default function HintGameScreen({
     isMissingLineupCategoryId(hint.currentCategory) ||
     isMissingLineupCategoryId(question?.categoryId) ||
     isMissingLineupCategoryId(question?.challengeType);
+  const isPlayerCareer =
+    isPlayerCareerCategoryId(hint.currentCategory) ||
+    isPlayerCareerCategoryId(question?.categoryId) ||
+    isPlayerCareerCategoryId(question?.challengeType);
 
   const categoryMeta = useMemo(() => {
     return {
@@ -1200,7 +1288,13 @@ export default function HintGameScreen({
   const shouldShowQuestionImage = !!questionImageUrl && (!isMemory || isMemoryPreview);
   const emojiItems = isEmoji ? promptItems.filter(Boolean) : [];
   const shouldShowMissingLineupBoard = isMissingLineup && !!promptItems.length;
-  const shouldShowPromptItems = !isEmoji && !shouldShowMissingLineupBoard && !!promptItems.length && (!isMemory || isMemoryPreview || hint.phase !== HINT_PHASES.QUESTION_ACTIVE);
+  const shouldShowPlayerCareerBoard = isPlayerCareer && !!promptItems.length;
+  const shouldShowPromptItems =
+    !isEmoji &&
+    !shouldShowMissingLineupBoard &&
+    !shouldShowPlayerCareerBoard &&
+    !!promptItems.length &&
+    (!isMemory || isMemoryPreview || hint.phase !== HINT_PHASES.QUESTION_ACTIVE);
   const shouldShowQrItems = !!qrItems.length;
 
   const [selectedPoints, setSelectedPoints] = useState(currentPoints);
@@ -1524,6 +1618,16 @@ export default function HintGameScreen({
                 <MissingLineupBoard promptItems={promptItems} accent={categoryMeta.accent} />
               )}
 
+              {!isEmoji && !isClassicHint && !shouldShowQrItems && !isMemory && shouldShowPlayerCareerBoard && (
+                <Text style={styles.challengeQuestionText}>
+                  {fallbackQuestionText || 'من هو اللاعب صاحب هذه المسيرة؟'}
+                </Text>
+              )}
+
+              {shouldShowPlayerCareerBoard && (
+                <PlayerCareerBoard promptItems={promptItems} accent={categoryMeta.accent} />
+              )}
+
               {!isEmoji && !isClassicHint && !shouldShowQrItems && !isMemory && shouldShowPromptItems && !!fallbackQuestionText && (
                 <Text style={styles.challengeQuestionText}>{fallbackQuestionText}</Text>
               )}
@@ -1599,11 +1703,11 @@ export default function HintGameScreen({
                 </View>
               )}
 
-              {!isEmoji && !isClassicHint && !shouldShowPromptItems && !shouldShowQrItems && !isMemory && !!fallbackQuestionText && (
+              {!isEmoji && !isClassicHint && !shouldShowPromptItems && !shouldShowPlayerCareerBoard && !shouldShowQrItems && !isMemory && !!fallbackQuestionText && (
                 <Text style={styles.challengeQuestionText}>{fallbackQuestionText}</Text>
               )}
 
-              {!isEmoji && !isClassicHint && !shouldShowPromptItems && !shouldShowQrItems && shouldShowQuestionImage && (
+              {!isEmoji && !isClassicHint && !shouldShowPromptItems && !shouldShowPlayerCareerBoard && !shouldShowQrItems && shouldShowQuestionImage && (
                 <Image
                   source={remoteImageSource(questionImageUrl)}
                   style={styles.questionImage}
@@ -2818,6 +2922,55 @@ emojiPlusText: {
     fontSize: 24,
     lineHeight: 28,
     fontWeight: '900'
+  },
+
+  playerCareerWrap: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 2,
+    marginBottom: 14
+  },
+
+  playerCareerItem: {
+    width: '100%',
+    maxWidth: 420,
+    minHeight: 76,
+    borderRadius: 22,
+    borderWidth: 1.35,
+    backgroundColor: 'rgba(255,255,255,0.075)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10
+  },
+
+  playerCareerClub: {
+    color: DS.text,
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  playerCareerPeriod: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginTop: 4,
+    writingDirection: 'ltr'
+  },
+
+  playerCareerArrowText: {
+    width: '100%',
+    fontSize: 30,
+    lineHeight: 34,
+    fontWeight: '900',
+    textAlign: 'center',
+    includeFontPadding: false
   },
 
   promptItemsBox: {
