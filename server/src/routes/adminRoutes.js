@@ -1568,5 +1568,116 @@ router.post('/api/refresh-cache', requireAdmin, async (_req, res) => {
     stats
   });
 });
+router.get('/api/premium-stock', requireAdmin, async (_req, res) => {
+  try {
+    const categories = await getMergedCategories();
 
+    const premiumQuestionRows = await prisma.hintQuestion.groupBy({
+      by: ['categoryId'],
+      where: {
+        tier: 'PREMIUM',
+        isActive: true
+      },
+      _count: {
+        _all: true
+      }
+    });
+
+    const usedRows = await prisma.usedPremiumQuestion.groupBy({
+      by: ['categoryId', 'userId'],
+      _count: {
+        _all: true
+      }
+    });
+
+    const totalPremiumByCategory = new Map();
+
+    for (const row of premiumQuestionRows) {
+      totalPremiumByCategory.set(row.categoryId, Number(row._count?._all || 0));
+    }
+
+    const maxUsedByCategory = new Map();
+
+    for (const row of usedRows) {
+      const categoryId = row.categoryId;
+      const usedCount = Number(row._count?._all || 0);
+
+      if (!categoryId) continue;
+
+      const currentMax = Number(maxUsedByCategory.get(categoryId) || 0);
+
+      if (usedCount > currentMax) {
+        maxUsedByCategory.set(categoryId, usedCount);
+      }
+    }
+
+    function getStockStatus(remaining, total) {
+      if (total <= 0) {
+        return {
+          label: 'لا يوجد Premium',
+          level: 'empty'
+        };
+      }
+
+      if (remaining <= 0) {
+        return {
+          label: 'بدأ التكرار',
+          level: 'danger'
+        };
+      }
+
+      if (remaining < 20) {
+        return {
+          label: 'لازم تضيف أسئلة',
+          level: 'warning'
+        };
+      }
+
+      if (remaining <= 50) {
+        return {
+          label: 'قريب يخلص',
+          level: 'medium'
+        };
+      }
+
+      return {
+        label: 'ممتاز',
+        level: 'good'
+      };
+    }
+
+    const rows = categories.map((category) => {
+      const totalPremium = Number(totalPremiumByCategory.get(category.id) || 0);
+      const maxUsedByOneUser = Number(maxUsedByCategory.get(category.id) || 0);
+      const safeRemaining = Math.max(totalPremium - maxUsedByOneUser, 0);
+      const status = getStockStatus(safeRemaining, totalPremium);
+
+      return {
+        categoryId: category.id,
+        title: category.title || category.id,
+        totalPremium,
+        maxUsedByOneUser,
+        safeRemaining,
+        status
+      };
+    });
+
+    rows.sort((a, b) => {
+      if (a.totalPremium === 0 && b.totalPremium > 0) return 1;
+      if (b.totalPremium === 0 && a.totalPremium > 0) return -1;
+      return a.safeRemaining - b.safeRemaining;
+    });
+
+    res.json({
+      ok: true,
+      rows
+    });
+  } catch (error) {
+    console.error('[admin premium-stock]', error);
+    res.status(500).json({
+      ok: false,
+      message: 'تعذر تحميل حالة مخزون Premium.'
+    });
+  }
+});
 module.exports = router;
