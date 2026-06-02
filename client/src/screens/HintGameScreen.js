@@ -1489,10 +1489,21 @@ export default function HintGameScreen({
               )}
 
               {isEmoji && (
-                <Text style={styles.emojiQuestionText}>اعرف الكلمة من الإيموجيز</Text>
+                <Text style={styles.emojiQuestionText}>
+                  {shouldShowQuestionImage ? 'اعرف الجواب من الصورة' : 'اعرف الكلمة من الإيموجيز'}
+                </Text>
               )}
 
-              {isEmoji && !!emojiItems.length && (
+              {isEmoji && shouldShowQuestionImage && (
+                <Image
+                  source={remoteImageSource(questionImageUrl)}
+                  style={styles.questionImage}
+                  resizeMode="contain"
+                  fadeDuration={0}
+                />
+              )}
+
+              {isEmoji && !shouldShowQuestionImage && !!emojiItems.length && (
                 <View style={styles.emojiExpressionBox}>
                   {emojiItems.map((item, index) => (
                     <React.Fragment key={`${item}-${index}`}>
