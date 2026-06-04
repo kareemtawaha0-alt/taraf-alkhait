@@ -619,6 +619,68 @@ function isPlayerCareerCategoryId(value) {
   );
 }
 
+function isIslamicTextCategoryId(value) {
+  const raw = String(value || '').trim();
+  const clean = raw.toUpperCase();
+
+  return (
+    clean === 'QURAN' ||
+    clean === 'QURAN_KAREEM' ||
+    clean === 'HOLY_QURAN' ||
+    clean === 'PROPHETS' ||
+    clean === 'ANBIYA' ||
+    clean === 'SAHABA' ||
+    clean === 'COMPANIONS' ||
+    clean === 'SEERAH' ||
+    clean === 'SIRAH' ||
+    clean === 'PROPHET_BIOGRAPHY' ||
+    clean === 'ISLAMIC_GENERAL' ||
+    clean === 'ISLAMIC' ||
+    clean.includes('QURAN') ||
+    clean.includes('PROPHET') ||
+    clean.includes('SAHABA') ||
+    clean.includes('SEERAH') ||
+    clean.includes('SIRAH') ||
+    raw.includes('قرآن') ||
+    raw.includes('قران') ||
+    raw.includes('القرآن') ||
+    raw.includes('القران') ||
+    raw.includes('أنبياء') ||
+    raw.includes('انبياء') ||
+    raw.includes('الأنبياء') ||
+    raw.includes('الانبياء') ||
+    raw.includes('صحابة') ||
+    raw.includes('الصحابة') ||
+    raw.includes('الصحابه') ||
+    raw.includes('سيرة') ||
+    raw.includes('السيرة') ||
+    raw.includes('إسلامي') ||
+    raw.includes('اسلامي')
+  );
+}
+
+function IslamicTextQuestionCard({ title, questionText, accent = DS.gold }) {
+  const cleanQuestion = String(questionText || '').trim();
+
+  if (!cleanQuestion) return null;
+
+  return (
+    <View style={styles.islamicQuestionWrap}>
+      <View pointerEvents="none" style={styles.islamicQuestionGlow} />
+
+      <Text style={[styles.islamicQuestionCategory, { color: accent }]}>
+        {title || 'السؤال'}
+      </Text>
+
+      <View style={styles.islamicQuestionDivider} />
+
+      <Text style={styles.islamicQuestionText}>
+        {cleanQuestion}
+      </Text>
+    </View>
+  );
+}
+
 function parseCareerItem(value) {
   const text = String(value || '').trim();
   if (!text) return null;
@@ -1203,6 +1265,11 @@ export default function HintGameScreen({
     isPlayerCareerCategoryId(question?.categoryId) ||
     isPlayerCareerCategoryId(question?.challengeType);
 
+  const isIslamicText =
+    isIslamicTextCategoryId(hint.currentCategory) ||
+    isIslamicTextCategoryId(question?.categoryId) ||
+    isIslamicTextCategoryId(question?.challengeType);
+
   const categoryMeta = useMemo(() => {
     return {
       ...getCategoryMeta(hint.currentCategory),
@@ -1296,6 +1363,17 @@ export default function HintGameScreen({
     !!promptItems.length &&
     (!isMemory || isMemoryPreview || hint.phase !== HINT_PHASES.QUESTION_ACTIVE);
   const shouldShowQrItems = !!qrItems.length;
+  const shouldShowIslamicTextCard =
+    isIslamicText &&
+    !isClassicHint &&
+    !isEmoji &&
+    !isMemory &&
+    !shouldShowQuestionImage &&
+    !shouldShowMissingLineupBoard &&
+    !shouldShowPlayerCareerBoard &&
+    !shouldShowPromptItems &&
+    !shouldShowQrItems &&
+    !!fallbackQuestionText;
 
   const [selectedPoints, setSelectedPoints] = useState(currentPoints);
   const [selectedTeam, setSelectedTeam] = useState(null);
@@ -1703,7 +1781,15 @@ export default function HintGameScreen({
                 </View>
               )}
 
-              {!isEmoji && !isClassicHint && !shouldShowPromptItems && !shouldShowPlayerCareerBoard && !shouldShowQrItems && !isMemory && !!fallbackQuestionText && (
+              {shouldShowIslamicTextCard && (
+                <IslamicTextQuestionCard
+                  title={categoryMeta.title}
+                  questionText={fallbackQuestionText}
+                  accent={categoryMeta.accent || DS.gold}
+                />
+              )}
+
+              {!isEmoji && !isClassicHint && !shouldShowPromptItems && !shouldShowPlayerCareerBoard && !shouldShowQrItems && !shouldShowIslamicTextCard && !isMemory && !!fallbackQuestionText && (
                 <Text style={styles.challengeQuestionText}>{fallbackQuestionText}</Text>
               )}
 
@@ -3114,6 +3200,52 @@ emojiPlusText: {
     textAlign: 'center',
     writingDirection: 'rtl',
     marginTop: 3
+  },
+
+  islamicQuestionWrap: {
+    width: '100%',
+    minHeight: 250,
+    borderRadius: 30,
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,138,31,0.36)',
+    backgroundColor: 'rgba(255,255,255,0.075)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 26,
+    paddingHorizontal: 18,
+    marginTop: 6,
+    marginBottom: 10,
+    overflow: 'hidden'
+  },
+
+  islamicQuestionGlow: {
+    display: 'none'
+  },
+
+  islamicQuestionCategory: {
+    fontSize: 13,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginBottom: 10
+  },
+
+  islamicQuestionDivider: {
+    width: 82,
+    height: 2,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    marginBottom: 18
+  },
+
+  islamicQuestionText: {
+    color: DS.text,
+    fontSize: 25,
+    lineHeight: 39,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    maxWidth: 680
   },
 
   challengeQuestionText: {

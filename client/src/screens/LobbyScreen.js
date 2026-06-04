@@ -651,6 +651,88 @@ function PremiumStoreModal({
   );
 }
 
+
+function LobbyWelcomeModal({ visible, onClose }) {
+  if (!visible) return null;
+
+  const steps = [
+    {
+      icon: 'account-edit-outline',
+      title: 'اكتب اسمك',
+      text: 'اكتب اسم اللاعب حتى يظهر داخل الغرفة.'
+    },
+    {
+      icon: 'gamepad-variant-outline',
+      title: 'اختار اللعبة',
+      text: 'كود نيمز للتلميحات، وراس براس للأسئلة والتحديات.'
+    },
+    {
+      icon: 'door-open',
+      title: 'أنشئ أو انضم',
+      text: 'أنشئ غرفة جديدة أو ادخل بكود غرفة جاهزة.'
+    },
+    {
+      icon: 'crown-outline',
+      title: 'مجاني أو Premium',
+      text: 'تقدر تلعب مجانًا، أو تستخدم Premium لأسئلة أكثر وتحديات أقوى.'
+    }
+  ];
+
+  return (
+    <View style={styles.welcomeModalBackdrop} pointerEvents="auto">
+      <Pressable style={styles.welcomeModalBackdropTap} onPress={onClose} />
+
+      <Pressable
+        style={styles.welcomeModalCard}
+        onPress={(event) => event.stopPropagation?.()}
+      >
+        <View style={styles.welcomeIconCircle}>
+          <MaterialCommunityIcons name="hand-wave-outline" size={30} color="#FF8A1F" />
+        </View>
+
+        <Text style={styles.welcomeTitle}>أهلاً في طرف الخيط</Text>
+        <Text style={styles.welcomeSubtitle}>
+          العب مع أصحابك بسهولة: اختار اللعبة، أنشئ غرفة، وشارك الكود.
+        </Text>
+
+        <View style={styles.welcomePremiumNote}>
+          <MaterialCommunityIcons name="ticket-confirmation-outline" size={18} color="#FF8A1F" />
+          <Text style={styles.welcomePremiumNoteText}>
+            اللعب المجاني متاح، و Premium اختياري لأسئلة أكثر وتجربة أقوى.
+          </Text>
+        </View>
+
+        <View style={styles.welcomeStepsList}>
+          {steps.map((step, index) => (
+            <View key={step.title} style={styles.welcomeStepRow}>
+              <View style={styles.welcomeStepIcon}>
+                <MaterialCommunityIcons name={step.icon} size={20} color="#FF8A1F" />
+              </View>
+
+              <View style={styles.welcomeStepTextBlock}>
+                <Text style={styles.welcomeStepTitle}>
+                  {index + 1}. {step.title}
+                </Text>
+                <Text style={styles.welcomeStepText}>{step.text}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        <Pressable
+          onPress={onClose}
+          style={({ pressed }) => [
+            styles.welcomeStartButton,
+            pressed && styles.buttonPressed
+          ]}
+        >
+          <Text style={styles.welcomeStartButtonText}>يلا نبدأ</Text>
+        </Pressable>
+      </Pressable>
+    </View>
+  );
+}
+
 function GameChoice({ option, selected, onPress }) {
   return (
     <Pressable
@@ -707,6 +789,7 @@ export default function LobbyScreen({
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showPremiumStore, setShowPremiumStore] = useState(false);
   const [openPremiumAfterLogin, setOpenPremiumAfterLogin] = useState(false);
+  const [showWelcomeModal, setShowWelcomeModal] = useState(true);
 
   useEffect(() => {
     return preloadImageBatch(WORD_PACK_PRELOAD_IMAGES, {
@@ -883,6 +966,11 @@ export default function LobbyScreen({
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <LobbyWelcomeModal
+        visible={showWelcomeModal}
+        onClose={() => setShowWelcomeModal(false)}
+      />
 
       <AuthModal
         visible={showAuthModal}
@@ -1278,6 +1366,155 @@ content: {
   },
 
 
+
+  welcomeModalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.50)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 18,
+    zIndex: 998,
+    elevation: 998
+  },
+
+  welcomeModalBackdropTap: {
+    ...StyleSheet.absoluteFillObject
+  },
+
+  welcomeModalCard: {
+    width: '100%',
+    maxWidth: 470,
+    borderRadius: 30,
+    borderWidth: 1.4,
+    borderColor: 'rgba(255,255,255,0.20)',
+    backgroundColor: '#102A63',
+    padding: 18,
+    shadowColor: '#000',
+    shadowOpacity: 0.30,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 12
+  },
+
+  welcomeIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: 10
+  },
+
+  welcomeTitle: {
+    color: '#FFFFFF',
+    fontSize: 25,
+    fontWeight: '900',
+    textAlign: 'center',
+    writingDirection: 'rtl'
+  },
+
+  welcomeSubtitle: {
+    color: 'rgba(255,255,255,0.70)',
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    lineHeight: 21,
+    marginTop: 7,
+    marginBottom: 12
+  },
+
+  welcomePremiumNote: {
+    minHeight: 48,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.34)',
+    backgroundColor: 'rgba(255,138,31,0.10)',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 13
+  },
+
+  welcomePremiumNoteText: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    lineHeight: 19
+  },
+
+  welcomeStepsList: {
+    gap: 9
+  },
+
+  welcomeStepRow: {
+    minHeight: 64,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.13)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10,
+    padding: 11
+  },
+
+  welcomeStepIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,31,0.32)',
+    backgroundColor: 'rgba(255,138,31,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  welcomeStepTextBlock: {
+    flex: 1,
+    alignItems: 'flex-end'
+  },
+
+  welcomeStepTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
+    textAlign: 'right',
+    writingDirection: 'rtl'
+  },
+
+  welcomeStepText: {
+    color: 'rgba(255,255,255,0.62)',
+    fontSize: 11,
+    fontWeight: '800',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    lineHeight: 17,
+    marginTop: 2
+  },
+
+  welcomeStartButton: {
+    minHeight: 54,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 15
+  },
+
+  welcomeStartButtonText: {
+    color: '#102A63',
+    fontSize: 17,
+    fontWeight: '900',
+    writingDirection: 'rtl'
+  },
 
   authModalBackdrop: {
     ...StyleSheet.absoluteFillObject,
