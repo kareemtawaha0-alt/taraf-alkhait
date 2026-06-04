@@ -306,26 +306,6 @@ function TopBarPopup({ type, inviteData, onClose, onShare, onContact, variant = 
 }
 
 function SetupInfoModal({ visible, onClose }) {
-  const handleGoogleSignIn = async () => {
-    if (!isAuthConfigured || !onGoogleSignIn) {
-      setAuthError('تسجيل الدخول باستخدام Google غير مفعّل حالياً.');
-      setAuthNotice('');
-      return;
-    }
-
-    setLoading(true);
-    setAuthError('');
-    setAuthNotice('');
-
-    try {
-      await onGoogleSignIn?.();
-    } catch (error) {
-      setAuthError(error?.message || 'تعذر تسجيل الدخول باستخدام Google.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   if (!visible) return null;
 
   return (
@@ -545,6 +525,26 @@ function AuthModal({
       setAuthNotice('إذا كان الإيميل مسجل، أرسلنا لك رابط إعادة تعيين كلمة السر.');
     } catch (error) {
       setAuthError(error?.message || 'تعذر إرسال رابط إعادة تعيين كلمة السر.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!isAuthConfigured || !onGoogleSignIn) {
+      setAuthError('تسجيل الدخول باستخدام Google غير مفعّل حالياً.');
+      setAuthNotice('');
+      return;
+    }
+
+    setLoading(true);
+    setAuthError('');
+    setAuthNotice('');
+
+    try {
+      await onGoogleSignIn?.();
+    } catch (error) {
+      setAuthError(error?.message || 'تعذر تسجيل الدخول باستخدام Google.');
     } finally {
       setLoading(false);
     }
