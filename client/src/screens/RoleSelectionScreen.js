@@ -101,18 +101,20 @@ const WORD_PACKS = [
   {
     id: 'football_hard',
     title: 'كرة قدم',
-    subtitle: 'صعبة',
+    subtitle: 'قريباً',
     icon: 'soccer',
     emoji: '⚽',
-    tone: 'green'
+    tone: 'green',
+    comingSoon: true
   },
   {
     id: 'entertainment_hard',
     title: 'فن ومسلسلات',
-    subtitle: 'تمثيل',
+    subtitle: 'قريباً',
     icon: 'movie-open-outline',
     emoji: '🎬',
-    tone: 'purple'
+    tone: 'purple',
+    comingSoon: true
   },
   {
     id: 'english',
@@ -454,17 +456,19 @@ function TeamTexture({ team }) {
 
 function PackButton({ pack, selected, disabled, onPress, tall = false }) {
   const imageSource = WORD_PACK_IMAGES[pack.id];
+  const isComingSoon = !!pack?.comingSoon;
+  const isDisabled = disabled || isComingSoon;
 
   return (
     <Pressable
-      disabled={disabled}
-      onPress={onPress}
+      disabled={isDisabled}
+      onPress={isComingSoon ? undefined : onPress}
       style={({ pressed }) => [
         styles.packCard,
         tall && styles.packCardWebPhonePortrait,
-        selected && styles.packCardSelected,
-        disabled && styles.disabledPack,
-        pressed && !disabled && styles.pressed
+        selected && !isComingSoon && styles.packCardSelected,
+        isDisabled && styles.disabledPack,
+        pressed && !isDisabled && styles.pressed
       ]}
     >
       <Image
@@ -474,7 +478,16 @@ function PackButton({ pack, selected, disabled, onPress, tall = false }) {
         fadeDuration={0}
       />
 
-      {selected && (
+      {isComingSoon && (
+        <>
+          <View pointerEvents="none" style={styles.packComingSoonShade} />
+          <View pointerEvents="none" style={styles.packComingSoonBadge}>
+            <Text style={styles.packComingSoonText}>قريباً</Text>
+          </View>
+        </>
+      )}
+
+      {selected && !isComingSoon && (
         <View style={styles.packSelectedMark}>
           <MaterialCommunityIcons
             name="check-bold"
@@ -1391,8 +1404,11 @@ export default function RoleSelectionScreen({
                 key={pack.id}
                 pack={pack}
                 selected={selectedWordPack === pack.id}
-                disabled={!isHost}
-                onPress={() => onSelectWordPack(pack.id)}
+                disabled={!isHost || !!pack.comingSoon}
+                onPress={() => {
+                  if (pack.comingSoon) return;
+                  onSelectWordPack(pack.id);
+                }}
                 tall={isWebPhonePortrait}
               />
             ))}
@@ -2420,7 +2436,7 @@ packCard: {
   aspectRatio: 3.0,
   borderRadius: 13,
   backgroundColor: WHITE,
-  overflow: 'hidden',
+  overflow: 'visible',
   position: 'relative',
   shadowColor: NAVY_DARK,
   shadowOpacity: 0.12,
@@ -2451,6 +2467,39 @@ packCardSelected: {
   elevation: 4,
   borderWidth: 2,
   borderColor: ORANGE_LIGHT
+},
+
+packComingSoonShade: {
+  ...StyleSheet.absoluteFillObject,
+  borderRadius: 13,
+  backgroundColor: 'rgba(8,23,53,0.46)',
+  zIndex: 3
+},
+
+packComingSoonBadge: {
+  position: 'absolute',
+  top: -9,
+  left: 6,
+  right: 6,
+  minHeight: 22,
+  borderRadius: 999,
+  backgroundColor: ORANGE_LIGHT,
+  borderWidth: 1.2,
+  borderColor: WHITE,
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 8,
+  elevation: 8,
+  paddingHorizontal: 8
+},
+
+packComingSoonText: {
+  color: NAVY,
+  fontSize: 11,
+  lineHeight: 15,
+  fontWeight: '900',
+  writingDirection: 'rtl',
+  textAlign: 'center'
 },
 
 packSelectedMark: {
