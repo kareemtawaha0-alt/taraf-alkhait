@@ -1,57 +1,42 @@
-المرحلة 1 - تنظيم الفئات وشكل كرت الفئة
+# Taraf Al Khayt | طرف الخيط
 
-استبدل/أضف الملفات التالية بنفس المسارات داخل مشروعك:
+An Arabic real-time multiplayer party game built using modern full-stack technologies.
 
-1) shared/src/hintCategories.js
-   ملف جديد فيه بيانات فئات هنت: الاسم، الوصف، البادج، اللون، والصورة.
+## Overview
 
-2) shared/src/game.js
-   أضفت إعدادات التحديات العامة:
-   - MEMORY_PREVIEW_SECONDS = 15
-   - STEAL_AFTER_SECONDS = 60
-   - STEAL_WINDOW_SECONDS = 15
-   - STEAL_POINTS = 10
+Taraf Al Khayt is a multiplayer gaming platform that allows players to join shared rooms, select teams, and compete through synchronized real-time gameplay.
 
-3) shared/src/events.js
-   أضفت RESET_HINT_TIMER بدل استخدام string مباشر.
+## Features
 
-4) shared/src/index.js
-   صدّرت بيانات الفئات والإعدادات الجديدة.
+- Real-time multiplayer game rooms
+- Team-based gameplay
+- Synchronized scores and timers
+- User authentication
+- Premium credits system
+- Admin dashboard for content management
+- Arabic user interface
 
-5) client/src/components/hint/HintCategoryBoard.js
-   صار كرت الفئة يدعم صورة خلفية + طبقة غامقة + اسم + وصف + بادج.
+## Tech Stack
 
-6) client/src/screens/HintGameScreen.js
-   الشاشة لم تعد تحتوي تعريف الفئات داخلها؛ صارت تستخدم HINT_CATEGORY_OPTIONS من shared.
+**Frontend:** React Native, Expo, Expo Web
 
-7) client/App.js + server/src/socket.js
-   حدث reset timer صار من shared events بدل string مباشر.
+**Backend:** Node.js, Express.js
 
-8) server/src/content/hintChallengeQuestions.js
-   ملف جديد فصلت فيه أسئلة تحديات هنت ولاعبين QR عن gameEngine.
+**Database:** PostgreSQL, Supabase, Prisma
 
-9) server/src/services/gameEngine.js
-   صار يستورد أسئلة التحديات من server/src/content/hintChallengeQuestions.js.
+**Real-time:** Socket.IO
 
-10) client/public/assets/categories/
-   صور SVG مؤقتة للفئات على الويب. لاحقاً تستبدلها بـ WebP/AVIF أو CDN.
+**Version Control:** Git, GitHub
 
-بعد الاستبدال شغل:
+## Development Status
 
-npm install
-npm run dev
+Beta — actively developed and tested.
 
-أو لو تشغل كل جزء لحاله:
+## Developer
 
-cd server
-npm install
-npm run dev
+**Kareem Omar Altawaha**
 
-cd ../client
-npm install
-npx expo start -c --web
+Full-Stack Developer | Computer Engineering Graduate
 
-ملاحظات:
-- هذه المرحلة لا تضيف داتا بيس لسه.
-- الهدف: تنظيف الأساس، تجهيز الفئات لتكون data-driven، وتحسين شكل كروت الفئات.
-- بعد ما تتأكد أن الشاشة اشتغلت، المرحلة الثانية تكون إضافة فئات جديدة وبنك أسئلة منظم.
+- [GitHub](https://github.com/kareemtawaha0-alt)
+- [LinkedIn](https://www.linkedin.com/in/kareem-tawaha)
